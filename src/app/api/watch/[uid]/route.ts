@@ -1,0 +1,33 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getEpisodeStream } from "@/lib/anime-api";
+
+export async function GET(
+  req: NextRequest,
+  context: { params: Promise<{ uid: string }> }
+) {
+  const { uid } = await context.params;
+  const origin = req.nextUrl.searchParams.get("origin") || "";
+  if (!origin) {
+    return NextResponse.json(
+      { error: "Missing origin parameter" },
+      { status: 400 }
+    );
+  }
+  try {
+    const data = await getEpisodeStream(uid, origin);
+    if (!data) {
+      return NextResponse.json({ error: "Episode not found" }, { status: 404 });
+    }
+    return NextResponse.json(data, {
+      headers: {
+        "Cache-Control": "public, s-maxage=180, stale-while-revalidate=300",
+      },
+    });
+  } catch (err) {
+    console.error("Watch fetch error:", err);
+    return NextResponse.json(
+      { error: "Failed to resolve stream" },
+      { status: 500 }
+    );
+  }
+}

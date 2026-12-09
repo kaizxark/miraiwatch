@@ -9,6 +9,10 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@genga-movie/aniwatch": "^1.0.1",
+    "aniwatch": "^2.27.9",
+    "hls.js": "^1.7.5",
+    "lucide-react": "^1.89.0",
     "next": "16.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1"
