@@ -24,7 +24,13 @@ export default function WatchClient({ data, slug }: WatchClientProps) {
   } | null>(null);
   const router = useRouter();
 
-  const currentIdx = episodeList.findIndex((e) => e.uid === episode.uid);
+  const rawIdx = episodeList.findIndex((e) => e.uid === episode.uid);
+  const currentIdx =
+    rawIdx >= 0
+      ? rawIdx
+      : episodeList.findIndex(
+          (e) => String(e.number).trim() === String(episode.number).trim()
+        );
   const prevEp = currentIdx > 0 ? episodeList[currentIdx - 1] : null;
   const nextEp =
     currentIdx >= 0 && currentIdx < episodeList.length - 1
@@ -210,7 +216,9 @@ export default function WatchClient({ data, slug }: WatchClientProps) {
 
             <div className="flex-1 overflow-y-auto p-2 space-y-1">
               {filteredEpisodes.map((ep) => {
-                const isActive = ep.uid === episode.uid;
+                const isActive =
+                  ep.uid === episode.uid ||
+                  String(ep.number).trim() === String(episode.number).trim();
                 return (
                   <Link
                     key={ep._id}

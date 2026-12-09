@@ -124,9 +124,13 @@ export default async function AnimeDetailPage({
         />
 
         <AsyncAnimeEpisodes
+          anilistId={media.id}
           englishTitle={title}
           romajiTitle={media.title.romaji}
           anilistSlug={decoded}
+          year={media.seasonYear}
+          expectedEpisodes={media.episodes}
+          format={media.format}
         />
       </div>
     );

@@ -656,26 +656,141 @@ export async function searchAnime(q: string): Promise<AnimeSearchResult[]> {
   });
 }
 
-function pickBestSearchMatch(
-  results: AnimeSearchResult[],
-  candidates: string[]
-): AnimeSearchResult | null {
-  if (results.length === 0) return null;
-  const lowered = candidates.map((c) => c.toLowerCase().trim()).filter(Boolean);
-  for (const target of lowered) {
-    const exact = results.find(
-      (r) =>
-        r.title.toLowerCase() === target ||
-        r.alternativeTitle?.english?.toLowerCase() === target ||
-        r.alternativeTitle?.romaji?.toLowerCase() === target
-    );
-    if (exact) return exact;
+function normalizeTitle(s?: string | null): string {
+  return (s || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+export function dedupeAndSortEpisodes(rawEps: AnimeEpisode[]): AnimeEpisode[] {
+  const byNumber = new Map<string, AnimeEpisode>();
+  for (const ep of rawEps) {
+    if (!ep?.uid) continue;
+    const numKey = String(ep.number ?? "").trim() || ep._id;
+    const existing = byNumber.get(numKey);
+    const cleaned: AnimeEpisode = {
+      ...ep,
+      number: numKey,
+      image: optimizeThumbUrl(ep.image),
+    };
+    if (!existing) {
+      byNumber.set(numKey, cleaned);
+    } else {
+      // Prefer an entry with richer metadata (title + image)
+      const existingScore =
+        (existing.title ? 1 : 0) + (existing.image ? 1 : 0);
+      const newScore = (cleaned.title ? 1 : 0) + (cleaned.image ? 1 : 0);
+      if (newScore > existingScore) {
+        byNumber.set(numKey, cleaned);
+      }
+    }
   }
-  return results[0];
+
+  return Array.from(byNumber.values()).sort((a, b) => {
+    const na = parseFloat(a.number);
+    const nb = parseFloat(b.number);
+    if (!Number.isNaN(na) && !Number.isNaN(nb)) {
+      return na - nb;
+    }
+    return a.number.localeCompare(b.number, undefined, { numeric: true });
+  });
+}
+
+function scoreCandidate(
+  cand: AnimeSearchResult,
+  opts: {
+    targets: string[];
+    year?: number | null;
+    expectedEpisodes?: number | null;
+    format?: string | null;
+  }
+): number {
+  const candTitles = [
+    normalizeTitle(cand.title),
+    normalizeTitle(cand.alternativeTitle?.english),
+    normalizeTitle(cand.alternativeTitle?.romaji),
+  ].filter(Boolean);
+
+  let score = 0;
+  let exactTitle = false;
+  for (const target of opts.targets) {
+    if (candTitles.includes(target)) {
+      exactTitle = true;
+      break;
+    }
+  }
+
+  if (exactTitle) {
+    score += 120;
+  } else {
+    let bestJaccard = 0;
+    for (const target of opts.targets) {
+      const tWords = new Set(target.split(" ").filter(Boolean));
+      for (const ct of candTitles) {
+        const cWords = new Set(ct.split(" ").filter(Boolean));
+        if (tWords.size === 0 || cWords.size === 0) continue;
+        let inter = 0;
+        tWords.forEach((w) => {
+          if (cWords.has(w)) inter++;
+        });
+        const union = new Set([...tWords, ...cWords]).size;
+        const ratio = inter / union;
+        if (ratio > bestJaccard) bestJaccard = ratio;
+      }
+    }
+    if (bestJaccard < 0.45) {
+      return -100; // Unrelated title
+    }
+    score += Math.round(bestJaccard * 85);
+  }
+
+  const candYear = cand.animeSeason?.year;
+  if (candYear && opts.year) {
+    if (candYear === opts.year) score += 50;
+    else if (Math.abs(candYear - opts.year) === 1) score += 10;
+    else score -= 45;
+  }
+
+  if (cand.episodes && opts.expectedEpisodes) {
+    if (cand.episodes === opts.expectedEpisodes) score += 35;
+    else if (Math.abs(cand.episodes - opts.expectedEpisodes) <= 2) score += 10;
+    else if (opts.expectedEpisodes > 1 && cand.episodes === 1) score -= 45;
+    else score -= 20;
+  }
+
+  if (opts.format === "MOVIE" && cand.episodes === 1) {
+    score += 20;
+  }
+
+  return score;
+}
+
+async function fetchAnimeMappings(
+  slug: string
+): Promise<{ anilist?: number; myanimelist?: number } | null> {
+  try {
+    const res = await fetch(`${AP_BASE}/anime/${encodeURIComponent(slug)}`, {
+      headers: AP_HEADERS,
+      next: { revalidate: 1800 },
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) return null;
+    const json = await res.json();
+    return json?.data?.mappings ?? null;
+  } catch {
+    return null;
+  }
 }
 
 export async function getEpisodesByTitles(
-  titles: string[]
+  titles: string[],
+  meta?: {
+    anilistId?: number;
+    year?: number | null;
+    expectedEpisodes?: number | null;
+    format?: string | null;
+  }
 ): Promise<{
   origin: string;
   slug: string;
@@ -686,37 +801,82 @@ export async function getEpisodesByTitles(
   );
   if (cleaned.length === 0) return null;
 
-  const cacheKey = `fast_eps:${cleaned.join("|").toLowerCase()}`;
+  const cacheKey = `fast_eps_v2:${meta?.anilistId || 0}:${cleaned.join("|").toLowerCase()}`;
   return cachedFetch(cacheKey, 10 * 60 * 1000, async () => {
-    for (const q of cleaned) {
-      const results = await searchAnime(q);
-      const match = pickBestSearchMatch(results, cleaned);
-      if (!match?._id) continue;
-
-      const epRes = await fetch(
-        `${AP_BASE}/anime/${encodeURIComponent(match._id)}/episode`,
-        {
-          headers: AP_HEADERS,
-          next: { revalidate: 600 },
-          signal: AbortSignal.timeout(7000),
+    const searchBatches = await Promise.all(cleaned.map((q) => searchAnime(q)));
+    const dedupMap = new Map<string, AnimeSearchResult>();
+    for (const batch of searchBatches) {
+      for (const item of batch) {
+        if (item?._id && !dedupMap.has(item._id)) {
+          dedupMap.set(item._id, item);
         }
-      );
-      if (!epRes.ok) continue;
-      const epJson = await epRes.json();
-      const rawEps: AnimeEpisode[] = Array.isArray(epJson?.data)
-        ? epJson.data
-        : [];
-      const episodes = rawEps.map((ep) => ({
-        ...ep,
-        image: optimizeThumbUrl(ep.image),
-      }));
-      return {
-        origin: match._id,
-        slug: match.link,
-        episodes,
-      };
+      }
     }
-    return null;
+
+    const allCandidates = Array.from(dedupMap.values());
+    if (allCandidates.length === 0) return null;
+
+    const targets = cleaned.map((t) => normalizeTitle(t)).filter(Boolean);
+    const scored = allCandidates
+      .map((cand) => ({
+        cand,
+        score: scoreCandidate(cand, {
+          targets,
+          year: meta?.year,
+          expectedEpisodes: meta?.expectedEpisodes,
+          format: meta?.format,
+        }),
+      }))
+      .filter((x) => x.score > 0)
+      .sort((a, b) => b.score - a.score);
+
+    if (scored.length === 0) return null;
+
+    let match: AnimeSearchResult | null = null;
+
+    // Verify exact AniList ID via mappings on top 3 candidates in parallel
+    if (meta?.anilistId) {
+      const top3 = scored.slice(0, 3);
+      const mappingsList = await Promise.all(
+        top3.map((x) => fetchAnimeMappings(x.cand.link))
+      );
+      const exactIdx = mappingsList.findIndex(
+        (m) => m?.anilist === meta.anilistId
+      );
+      if (exactIdx !== -1) {
+        match = top3[exactIdx].cand;
+      } else {
+        // Only allow fallback if title & year/episodes are a very strong match (>= 135)
+        if (scored[0].score >= 135) {
+          match = scored[0].cand;
+        }
+      }
+    } else if (scored[0].score >= 90) {
+      match = scored[0].cand;
+    }
+
+    if (!match?._id) return null;
+
+    const epRes = await fetch(
+      `${AP_BASE}/anime/${encodeURIComponent(match._id)}/episode`,
+      {
+        headers: AP_HEADERS,
+        next: { revalidate: 600 },
+        signal: AbortSignal.timeout(7000),
+      }
+    );
+    if (!epRes.ok) return null;
+    const epJson = await epRes.json();
+    const rawEps: AnimeEpisode[] = Array.isArray(epJson?.data)
+      ? epJson.data
+      : [];
+    const episodes = dedupeAndSortEpisodes(rawEps);
+
+    return {
+      origin: match._id,
+      slug: match.link,
+      episodes,
+    };
   });
 }
 
@@ -747,10 +907,7 @@ export async function getAnimeBySlug(slug: string): Promise<{
     const rawEps: AnimeEpisode[] = Array.isArray(epJson?.data)
       ? epJson.data
       : [];
-    const episodes = rawEps.map((ep) => ({
-      ...ep,
-      image: optimizeThumbUrl(ep.image),
-    }));
+    const episodes = dedupeAndSortEpisodes(rawEps);
 
     return { anime, episodes };
   });
@@ -796,11 +953,16 @@ export async function getEpisodeStream(
       data.animeData?.title ||
       "Anime";
 
+    const rawList: AnimeEpisode[] = Array.isArray(data.episodeList)
+      ? data.episodeList
+      : [];
+    const episodeList = dedupeAndSortEpisodes(rawList);
+
     return {
       episode: {
         _id: ep._id,
         uid: ep.uid,
-        number: ep.number,
+        number: String(ep.number ?? ""),
         title: ep.title,
         image: optimizeThumbUrl(ep.image),
         origin: ep.origin,
@@ -808,7 +970,7 @@ export async function getEpisodeStream(
         subtitles,
         skipData: ep.skipData ?? undefined,
       },
-      episodeList: Array.isArray(data.episodeList) ? data.episodeList : [],
+      episodeList,
       animeData: {
         ...data.animeData,
         title: englishTitle,

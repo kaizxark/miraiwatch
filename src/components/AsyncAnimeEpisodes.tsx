@@ -6,9 +6,13 @@ import WatchResumeButton from "@/components/WatchResumeButton";
 import type { AnimeEpisode } from "@/lib/anime-api";
 
 interface AsyncAnimeEpisodesProps {
+  anilistId: number;
   englishTitle: string;
   romajiTitle: string;
   anilistSlug: string;
+  year?: number | null;
+  expectedEpisodes?: number | null;
+  format?: string | null;
 }
 
 interface EpisodesPayload {
@@ -18,15 +22,19 @@ interface EpisodesPayload {
 }
 
 export default function AsyncAnimeEpisodes({
+  anilistId,
   englishTitle,
   romajiTitle,
   anilistSlug,
+  year,
+  expectedEpisodes,
+  format,
 }: AsyncAnimeEpisodesProps) {
   const [data, setData] = useState<EpisodesPayload | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const cacheKey = `mw_eps_${anilistSlug}`;
+    const cacheKey = `mw_eps_v2_${anilistSlug}`;
     try {
       const cached = sessionStorage.getItem(cacheKey);
       if (cached) {
@@ -44,10 +52,16 @@ export default function AsyncAnimeEpisodes({
     const controller = new AbortController();
     setLoading(true);
 
-    fetch(
-      `/api/episodes?title=${encodeURIComponent(englishTitle)}&romaji=${encodeURIComponent(romajiTitle)}`,
-      { signal: controller.signal }
-    )
+    const params = new URLSearchParams({
+      title: englishTitle,
+      romaji: romajiTitle,
+      anilistId: String(anilistId),
+    });
+    if (year) params.set("year", String(year));
+    if (expectedEpisodes) params.set("episodes", String(expectedEpisodes));
+    if (format) params.set("format", format);
+
+    fetch(`/api/episodes?${params.toString()}`, { signal: controller.signal })
       .then((res) => res.json())
       .then((json: EpisodesPayload) => {
         if (json?.episodes?.length > 0) {
@@ -69,7 +83,7 @@ export default function AsyncAnimeEpisodes({
       });
 
     return () => controller.abort();
-  }, [englishTitle, romajiTitle, anilistSlug]);
+  }, [anilistId, englishTitle, romajiTitle, anilistSlug, year, expectedEpisodes, format]);
 
   if (loading) {
     return (
