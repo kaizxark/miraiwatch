@@ -44,6 +44,11 @@ body {
   font-family: var(--font-geist-mono), monospace;
 }
 
+.home-card-row {
+  content-visibility: auto;
+  contain-intrinsic-size: 0 420px;
+}
+
 /* Uniform Full-Width Cinema Hero */
 .hero-slide {
   height: 430px;

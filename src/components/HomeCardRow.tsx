@@ -40,7 +40,7 @@ export default function HomeCardRow({
   };
 
   return (
-    <section className="space-y-3 sm:space-y-4">
+    <section className="home-card-row space-y-3 sm:space-y-4">
       <div className="flex flex-col gap-2.5 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
           <h2 className="text-base font-semibold tracking-tight text-[#f8fafc] sm:text-xl md:text-2xl">

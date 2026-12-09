@@ -7,9 +7,9 @@ export async function GET(
 ) {
   const { uid } = await context.params;
   const origin = req.nextUrl.searchParams.get("origin") || "";
-  if (!origin) {
+  if (!uid || uid.length > 300 || !origin || origin.length > 120) {
     return NextResponse.json(
-      { error: "Missing origin parameter" },
+      { error: "Invalid episode parameters" },
       { status: 400 }
     );
   }

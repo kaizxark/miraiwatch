@@ -115,6 +115,7 @@ export default function WatchClient({ data, slug }: WatchClientProps) {
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         <div className="space-y-4 lg:col-span-8 xl:col-span-9 min-w-0">
           <HlsPlayer
+            key={episode.uid}
             streamUrl={episode.streamUrl}
             subtitles={episode.subtitles}
             poster={episode.image}

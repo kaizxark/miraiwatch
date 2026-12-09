@@ -33,6 +33,7 @@ export default function HlsPlayer({
 }: HlsPlayerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const hlsRef = useRef<Hls | null>(null);
+  const recoveryAttemptsRef = useRef(0);
   const [levels, setLevels] = useState<{ index: number; height: number }[]>([]);
   const [currentLevel, setCurrentLevel] = useState<number>(-1);
   const [activeSub, setActiveSub] = useState<string>("English");
@@ -56,15 +57,10 @@ export default function HlsPlayer({
     : "";
 
   useEffect(() => {
-    setUseProxyFallback(false);
-    setError(null);
-    setBuffering(true);
-  }, [streamUrl]);
-
-  useEffect(() => {
     const video = videoRef.current;
     if (!video || !playbackUrl) return;
 
+    recoveryAttemptsRef.current = 0;
     setError(null);
     setBuffering(true);
     setLevels([]);
@@ -100,6 +96,13 @@ export default function HlsPlayer({
         if (data.fatal) {
           if (isDirectCors && !useProxyFallback) {
             setUseProxyFallback(true);
+          } else if (recoveryAttemptsRef.current < 1) {
+            recoveryAttemptsRef.current += 1;
+            if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
+              hls.recoverMediaError();
+            } else {
+              hls.startLoad();
+            }
           } else {
             setBuffering(false);
             setError("Stream playback error. Tap Retry or try another episode.");

@@ -1,5 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
 
+const ALLOWED_HOST_SUFFIX = ".animeparadise.moe";
+
+function isAllowedUpstream(url: URL): boolean {
+  const hostname = url.hostname.toLowerCase();
+  // Playback manifests, segments, and captions are served from this provider
+  // domain. Do not turn this route into a general-purpose open proxy.
+  return (
+    url.protocol === "https:" &&
+    !url.username &&
+    !url.password &&
+    (hostname === "animeparadise.moe" || hostname.endsWith(ALLOWED_HOST_SUFFIX))
+  );
+}
+
 function rewriteM3u8(body: string, baseUrl: URL): string {
   const toProxy = (rawUri: string) => {
     const resolved = new URL(rawUri.trim(), baseUrl).toString();
@@ -30,11 +44,12 @@ export async function GET(req: NextRequest) {
   let parsed: URL;
   try {
     parsed = new URL(target);
-    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
-      return NextResponse.json({ error: "Invalid protocol" }, { status: 400 });
-    }
   } catch {
     return NextResponse.json({ error: "Invalid url" }, { status: 400 });
+  }
+
+  if (!isAllowedUpstream(parsed)) {
+    return NextResponse.json({ error: "Upstream host is not allowed" }, { status: 403 });
   }
 
   try {
@@ -62,6 +77,10 @@ export async function GET(req: NextRequest) {
       parsed.pathname === "/m3u8";
 
     if (isPlaylist) {
+      const contentLength = Number(upstream.headers.get("content-length") || 0);
+      if (contentLength > 1024 * 1024) {
+        return NextResponse.json({ error: "Playlist is too large" }, { status: 413 });
+      }
       const text = await upstream.text();
       const rewritten = rewriteM3u8(text, parsed);
       return new NextResponse(rewritten, {
@@ -79,8 +98,7 @@ export async function GET(req: NextRequest) {
       parsed.pathname.endsWith(".vtt") ||
       contentType.toLowerCase().includes("vtt");
 
-    const arrayBuffer = await upstream.arrayBuffer();
-    return new NextResponse(arrayBuffer, {
+    return new NextResponse(upstream.body, {
       status: 200,
       headers: {
         "Content-Type": isVtt ? "text/vtt; charset=utf-8" : contentType,

@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { Play, ChevronLeft, ChevronRight, Info, Sparkles } from "lucide-react";
 import type { AniListMedia } from "@/lib/anime-api";
 
@@ -58,10 +59,13 @@ export default function HeroCarousel({ slides }: { slides: AniListMedia[] }) {
       <div className="hero-slide relative w-full">
         {art && (
           <div className="hero-art">
-            <img
+            <Image
               key={current.id}
               src={art}
               alt={title}
+              fill
+              priority={idx === 0}
+              sizes="100vw"
               className="h-full w-full object-cover object-center transition-opacity duration-500"
             />
           </div>

@@ -192,6 +192,79 @@ export function optimizeThumbUrl(url?: string): string | undefined {
   return url.replace("/t/p/w1920_and_h1080_bestv2/", "/t/p/w300/");
 }
 
+const HOME_MEDIA_FIELDS = `
+  id
+  title { romaji english }
+  coverImage { extraLarge large }
+  bannerImage
+  description(asHtml: false)
+  episodes
+  averageScore
+  genres
+  seasonYear
+  format
+  status
+`;
+
+export async function getHomeTrending(): Promise<AniListMedia[]> {
+  return cachedFetch("home_trending_v3", 20 * 60 * 1000, async () => {
+    const query = `
+      query {
+        Page(page: 1, perPage: 20) {
+          media(type: ANIME, sort: TRENDING_DESC, isAdult: false) {
+            ${HOME_MEDIA_FIELDS}
+          }
+        }
+      }
+    `;
+    const res = await fetch("https://graphql.anilist.co", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ query }),
+      next: { revalidate: 1800 },
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!res.ok) throw new Error(`AniList request failed: ${res.status}`);
+    const json = await res.json();
+    return json?.data?.Page?.media ?? [];
+  });
+}
+
+export async function getHomeSecondaryCatalog(): Promise<{
+  popular: AniListMedia[];
+  topRated: AniListMedia[];
+}> {
+  return cachedFetch("home_secondary_v3", 20 * 60 * 1000, async () => {
+    const query = `
+      query {
+        popular: Page(page: 1, perPage: 20) {
+          media(type: ANIME, sort: POPULARITY_DESC, isAdult: false) {
+            ${HOME_MEDIA_FIELDS}
+          }
+        }
+        topRated: Page(page: 1, perPage: 20) {
+          media(type: ANIME, sort: SCORE_DESC, isAdult: false) {
+            ${HOME_MEDIA_FIELDS}
+          }
+        }
+      }
+    `;
+    const res = await fetch("https://graphql.anilist.co", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ query }),
+      next: { revalidate: 1800 },
+      signal: AbortSignal.timeout(7000),
+    });
+    if (!res.ok) throw new Error(`AniList request failed: ${res.status}`);
+    const json = await res.json();
+    return {
+      popular: json?.data?.popular?.media ?? [],
+      topRated: json?.data?.topRated?.media ?? [],
+    };
+  });
+}
+
 export async function getHomeCatalog(): Promise<{
   trending: AniListMedia[];
   popular: AniListMedia[];
@@ -519,9 +592,10 @@ export async function getAniListById(id: number): Promise<AniListMedia | null> {
 
     let { seasons, relatedAnime } = extractSeasonsAndRelated(raw);
 
-    // Lightweight 1-level head/tail expansion (up to 3 rounds) for long franchises
+    // One bounded head/tail expansion keeps franchise ordering useful without
+    // making every detail page wait on several sequential AniList requests.
     const expandedAlready = new Set<number>([raw.id]);
-    for (let round = 0; round < 3 && seasons.length >= 2; round++) {
+    for (let round = 0; round < 1 && seasons.length >= 2; round++) {
       const headId = seasons[0].id;
       const tailId = seasons[seasons.length - 1].id;
       const expandIds = Array.from(new Set([headId, tailId])).filter(
@@ -584,11 +658,8 @@ export async function getAniListById(id: number): Promise<AniListMedia | null> {
         attachExtras(raw);
 
         const expanded = extractSeasonsAndRelated(raw);
-        if (expanded.seasons.length > seasons.length) {
-          seasons = expanded.seasons;
-        } else {
-          break;
-        }
+        seasons = expanded.seasons;
+        relatedAnime = expanded.relatedAnime;
       } catch {
         break;
       }
@@ -766,6 +837,15 @@ function scoreCandidate(
   return score;
 }
 
+function hasExactTitleMatch(cand: AnimeSearchResult, targets: string[]): boolean {
+  const titles = [
+    normalizeTitle(cand.title),
+    normalizeTitle(cand.alternativeTitle?.english),
+    normalizeTitle(cand.alternativeTitle?.romaji),
+  ].filter(Boolean);
+  return targets.some((target) => titles.includes(target));
+}
+
 async function fetchAnimeMappings(
   slug: string
 ): Promise<{ anilist?: number; myanimelist?: number } | null> {
@@ -781,6 +861,30 @@ async function fetchAnimeMappings(
   } catch {
     return null;
   }
+}
+
+async function fetchEpisodeList(slug: string): Promise<AnimeEpisode[]> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await fetch(
+        `${AP_BASE}/anime/${encodeURIComponent(slug)}/episode`,
+        {
+          headers: AP_HEADERS,
+          next: { revalidate: 600 },
+          signal: AbortSignal.timeout(7000),
+        }
+      );
+      if (res.ok) {
+        const json = await res.json();
+        return Array.isArray(json?.data) ? json.data : [];
+      }
+      if (res.status < 500 && res.status !== 429) return [];
+    } catch {
+      if (attempt === 1) return [];
+    }
+    await new Promise((resolve) => setTimeout(resolve, 180 * (attempt + 1)));
+  }
+  return [];
 }
 
 export async function getEpisodesByTitles(
@@ -834,21 +938,31 @@ export async function getEpisodesByTitles(
 
     let match: AnimeSearchResult | null = null;
 
-    // Verify exact AniList ID via mappings on top 3 candidates in parallel
+    // Verify exact AniList ID via mappings on the strongest candidates in parallel.
     if (meta?.anilistId) {
-      const top3 = scored.slice(0, 3);
+      const topCandidates = scored.slice(0, 8);
       const mappingsList = await Promise.all(
-        top3.map((x) => fetchAnimeMappings(x.cand.link))
+        topCandidates.map((x) => fetchAnimeMappings(x.cand.link))
       );
       const exactIdx = mappingsList.findIndex(
         (m) => m?.anilist === meta.anilistId
       );
       if (exactIdx !== -1) {
-        match = top3[exactIdx].cand;
+        match = topCandidates[exactIdx].cand;
       } else {
-        // Only allow fallback if title & year/episodes are a very strong match (>= 135)
-        if (scored[0].score >= 135) {
-          match = scored[0].cand;
+        const best = scored[0];
+        const yearCompatible =
+          !meta.year ||
+          !best.cand.animeSeason?.year ||
+          Math.abs(best.cand.animeSeason.year - meta.year) <= 1;
+        // Providers sometimes omit mappings. Keep a strong exact-title match
+        // instead of showing an empty episode list, but reject loose matches.
+        if (
+          hasExactTitleMatch(best.cand, targets) &&
+          yearCompatible &&
+          best.score >= 110
+        ) {
+          match = best.cand;
         }
       }
     } else if (scored[0].score >= 90) {
@@ -857,20 +971,7 @@ export async function getEpisodesByTitles(
 
     if (!match?._id) return null;
 
-    const epRes = await fetch(
-      `${AP_BASE}/anime/${encodeURIComponent(match._id)}/episode`,
-      {
-        headers: AP_HEADERS,
-        next: { revalidate: 600 },
-        signal: AbortSignal.timeout(7000),
-      }
-    );
-    if (!epRes.ok) return null;
-    const epJson = await epRes.json();
-    const rawEps: AnimeEpisode[] = Array.isArray(epJson?.data)
-      ? epJson.data
-      : [];
-    const episodes = dedupeAndSortEpisodes(rawEps);
+    const episodes = dedupeAndSortEpisodes(await fetchEpisodeList(match._id));
 
     return {
       origin: match._id,

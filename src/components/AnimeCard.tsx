@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import { Play, Star } from "lucide-react";
 
 interface AnimeCardProps {
@@ -36,12 +37,13 @@ export default function AnimeCard({
         )}
         <div className="relative aspect-[2/3] w-full overflow-hidden rounded-xl border border-[#1f2a40] bg-[#0d121d] transition duration-200 group-hover:border-[#38bdf8]/70 group-hover:shadow-[0_12px_32px_-8px_rgba(56,189,248,0.28)]">
           {image ? (
-            <img
-              src={image}
-              alt={title}
-              loading="lazy"
-              className="h-full w-full object-cover object-center transition duration-300 group-hover:scale-105"
-            />
+                    <Image
+                      src={image}
+                      alt={title}
+                      fill
+                      sizes="(max-width: 639px) 136px, (max-width: 1023px) 162px, 180px"
+                      className="h-full w-full object-cover object-center transition duration-300 group-hover:scale-105"
+                    />
           ) : (
             <div className="flex h-full w-full items-center justify-center text-xs text-[#94a3b8]/50">
               No Poster

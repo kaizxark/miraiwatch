@@ -1,8 +1,10 @@
 import Link from "next/link";
-import { getHomeCatalog } from "@/lib/anime-api";
+import { Suspense } from "react";
+import { getHomeTrending } from "@/lib/anime-api";
 import HeroCarousel from "@/components/HeroCarousel";
 import HomeCardRow from "@/components/HomeCardRow";
 import ContinueWatching from "@/components/ContinueWatching";
+import DeferredHomeRows from "@/components/DeferredHomeRows";
 
 export const revalidate = 1800;
 
@@ -20,7 +22,7 @@ const QUICK_GENRES = [
 ];
 
 export default async function HomePage() {
-  const { trending, popular, topRated } = await getHomeCatalog();
+  const trending = await getHomeTrending();
   const heroSlides = trending.filter((m) => Boolean(m.bannerImage)).slice(0, 5);
 
   return (
@@ -58,17 +60,16 @@ export default async function HomePage() {
           ranked
         />
 
-        <HomeCardRow
-          title="The anime everyone's watching this week"
-          subtitle="Most popular series and fan favorites."
-          items={popular}
-        />
-
-        <HomeCardRow
-          title="Our most acclaimed anime"
-          subtitle="Highest-rated classics and modern masterpieces."
-          items={topRated}
-        />
+        <Suspense
+          fallback={
+            <div className="space-y-3 animate-pulse" aria-label="Loading more anime">
+              <div className="h-7 w-64 rounded-lg bg-[#141b2b]" />
+              <div className="h-64 rounded-2xl bg-[#0d121d]" />
+            </div>
+          }
+        >
+          <DeferredHomeRows />
+        </Suspense>
       </div>
     </div>
   );
