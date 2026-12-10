@@ -1,18 +1,27 @@
 import { NextRequest, NextResponse } from "next/server";
-import { searchAniList, cleanEnglishTitle } from "@/lib/anime-api";
+import {
+  searchAniList,
+  getAnimeByGenre,
+  cleanEnglishTitle,
+} from "@/lib/anime-api";
+
+export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
-  const q = req.nextUrl.searchParams.get("q") || "";
-  if (!q.trim()) {
+  const q = req.nextUrl.searchParams.get("q")?.trim() || "";
+  const genre = req.nextUrl.searchParams.get("genre")?.trim() || "";
+
+  if (!q && !genre) {
     return NextResponse.json({ results: [] });
   }
+
   try {
-    const items = await searchAniList(q);
+    const items = genre ? await getAnimeByGenre(genre) : await searchAniList(q);
     const results = items.map((m) => ({
       id: m.id,
       title: cleanEnglishTitle(m.title),
       romaji: m.title.romaji,
-      image: m.coverImage.large || m.coverImage.extraLarge,
+      image: m.coverImage.extraLarge || m.coverImage.large,
       episodes: m.episodes,
       year: m.seasonYear,
       format: m.format,
@@ -22,7 +31,7 @@ export async function GET(req: NextRequest) {
       { results },
       {
         headers: {
-          "Cache-Control": "public, s-maxage=900, stale-while-revalidate=1800",
+          "Cache-Control": "no-store",
         },
       }
     );

@@ -381,7 +381,7 @@ export async function searchAniList(q: string): Promise<AniListMedia[]> {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({ query, variables: { search: clean } }),
-      next: { revalidate: 1800 },
+      cache: "no-store",
       signal: AbortSignal.timeout(6000),
     });
     if (!res.ok) return [];
@@ -713,7 +713,7 @@ export async function getAnimeByGenre(genre: string): Promise<AniListMedia[]> {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({ query, variables: { genre } }),
-      next: { revalidate: 1800 },
+      cache: "no-store",
       signal: AbortSignal.timeout(6000),
     });
     if (!res.ok) return [];
