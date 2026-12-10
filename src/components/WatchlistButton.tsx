@@ -104,10 +104,10 @@ export default function WatchlistButton({
       type="button"
       onClick={handleToggle}
       disabled={busy || !isChecked}
-      className={`mw-interactive inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-bold transition ${
+      className={`mw-interactive inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-bold transition ${
         isSaved
-          ? "border-[#38bdf8]/60 bg-[#38bdf8]/15 text-[#38bdf8]"
-          : "border-[#1f2a40] bg-[#141b2b]/80 text-[#f8fafc] hover:border-[#38bdf8]/50 hover:bg-[#1b2438]"
+          ? "apple-glass-pill-active text-white"
+          : "apple-glass-pill text-white/85 hover:bg-white/[0.12] hover:text-white"
       }`}
     >
       {busy ? (

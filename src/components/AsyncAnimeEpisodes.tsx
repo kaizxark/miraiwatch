@@ -88,19 +88,19 @@ export default function AsyncAnimeEpisodes({
   if (loading) {
     return (
       <div className="space-y-6 animate-pulse">
-        <div className="h-11 w-full sm:w-48 rounded-full bg-[#38bdf8]/25" />
+        <div className="h-11 w-full sm:w-48 rounded-full bg-white/[0.1]" />
         <div className="space-y-4">
-          <div className="h-6 w-36 rounded-lg bg-[#141b2b]" />
+          <div className="h-6 w-36 rounded-lg bg-white/[0.06]" />
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
             {Array.from({ length: 10 }).map((_, i) => (
               <div
                 key={i}
-                className="flex items-center gap-3 rounded-xl border border-[#1f2a40] bg-[#0d121d] p-2.5"
+                className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-2.5"
               >
-                <div className="h-16 w-28 shrink-0 rounded-lg bg-[#141b2b]" />
+                <div className="h-16 w-28 shrink-0 rounded-xl bg-white/[0.06]" />
                 <div className="flex-1 space-y-2">
-                  <div className="h-3 w-12 rounded bg-[#141b2b]" />
-                  <div className="h-3.5 w-4/5 rounded bg-[#141b2b]" />
+                  <div className="h-3 w-12 rounded bg-white/[0.06]" />
+                  <div className="h-3.5 w-4/5 rounded bg-white/[0.06]" />
                 </div>
               </div>
             ))}
@@ -128,7 +128,7 @@ export default function AsyncAnimeEpisodes({
       )}
 
       {episodes.length === 0 ? (
-        <div className="rounded-2xl border border-[#1f2a40] bg-[#0d121d] p-8 text-center text-sm text-[#94a3b8]">
+        <div className="apple-glass rounded-2xl p-8 text-center text-sm text-white/60">
           No playable episodes were found for &ldquo;{englishTitle}&rdquo; yet.
         </div>
       ) : (

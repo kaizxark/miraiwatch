@@ -57,7 +57,7 @@ export default function HomeCardRow({
 
         <div className="flex items-center justify-between gap-2 sm:justify-end">
           {filterable && (
-            <div className="flex items-center gap-1 rounded-full border border-[#1f2a40] bg-[#0d121d] p-1">
+            <div className="apple-glass-pill flex items-center gap-1 rounded-full p-1">
               {(
                 [
                   { id: "ALL", label: "All" },
@@ -72,8 +72,8 @@ export default function HomeCardRow({
                   onClick={() => setFilter(tab.id)}
                   className={`mw-interactive rounded-full px-2.5 sm:px-3 py-1 text-[11px] sm:text-xs font-semibold transition ${
                     filter === tab.id
-                      ? "bg-[#38bdf8] text-[#050811]"
-                      : "text-[#94a3b8] hover:text-[#f8fafc]"
+                      ? "apple-glass-pill-active text-white"
+                      : "text-white/60 hover:text-white"
                   }`}
                 >
                   {tab.label}
@@ -87,7 +87,7 @@ export default function HomeCardRow({
               type="button"
               onClick={() => scroll(-1)}
               aria-label={`Scroll ${title} left`}
-              className="mw-interactive flex h-8 w-8 items-center justify-center rounded-full border border-[#1f2a40] bg-[#0d121d] text-[#f8fafc] transition hover:border-[#38bdf8]/60 hover:bg-[#141b2b]"
+              className="mw-interactive apple-glass-pill flex h-8 w-8 items-center justify-center rounded-full text-white transition hover:bg-white/[0.14]"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
@@ -95,7 +95,7 @@ export default function HomeCardRow({
               type="button"
               onClick={() => scroll(1)}
               aria-label={`Scroll ${title} right`}
-              className="mw-interactive flex h-8 w-8 items-center justify-center rounded-full border border-[#1f2a40] bg-[#0d121d] text-[#f8fafc] transition hover:border-[#38bdf8]/60 hover:bg-[#141b2b]"
+              className="mw-interactive apple-glass-pill flex h-8 w-8 items-center justify-center rounded-full text-white transition hover:bg-white/[0.14]"
             >
               <ChevronRight className="h-4 w-4" />
             </button>

@@ -40,9 +40,9 @@ export default function ContinueWatching() {
           <Link
             key={item.origin}
             href={`/watch/${encodeURIComponent(item.uid)}?origin=${encodeURIComponent(item.origin)}&slug=${encodeURIComponent(item.slug)}`}
-            className="group relative flex flex-col overflow-hidden rounded-xl border border-[#1f2a40] bg-[#0d121d] transition hover:-translate-y-1 hover:border-[#38bdf8]/70 active:scale-[0.98]"
+            className="apple-glass group relative flex flex-col overflow-hidden rounded-2xl transition hover:-translate-y-1 hover:border-white/25 active:scale-[0.98]"
           >
-            <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#141b2b]">
+            <div className="relative aspect-[16/10] w-full overflow-hidden bg-white/[0.04]">
               {item.poster ? (
                 <img
                   src={item.poster}
@@ -50,18 +50,18 @@ export default function ContinueWatching() {
                   className="h-full w-full object-cover transition group-hover:scale-105"
                 />
               ) : null}
-              <div className="absolute inset-0 bg-gradient-to-t from-[#07090f] via-black/20 to-transparent" />
-              <div className="absolute bottom-2 left-2 rounded-md bg-[#38bdf8] px-1.5 py-0.5 font-mono text-[11px] font-bold text-[#050811]">
+              <div className="absolute inset-0 bg-gradient-to-t from-[#05070c]/90 via-black/15 to-transparent" />
+              <div className="apple-glass-pill absolute bottom-2 left-2 rounded-full px-2 py-0.5 font-mono text-[11px] font-bold text-white">
                 EP {item.episodeNumber}
               </div>
-              <div className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 transition group-hover:opacity-100">
-                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#38bdf8] text-[#050811]">
+              <div className="absolute inset-0 flex items-center justify-center bg-black/35 opacity-0 transition group-hover:opacity-100">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full border border-white/60 bg-white/90 text-[#05070c] shadow-lg backdrop-blur-xl">
                   <Play className="h-4 w-4 fill-current ml-0.5" />
                 </div>
               </div>
             </div>
             <div className="p-2.5">
-              <p className="truncate text-xs font-semibold text-[#f8fafc] group-hover:text-[#38bdf8]">
+              <p className="truncate text-xs font-semibold text-[#f8fafc] group-hover:text-white">
                 {item.animeTitle}
               </p>
             </div>

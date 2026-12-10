@@ -73,13 +73,13 @@ export default function EpisodeGridClient({
 
         {episodes.length > 12 && (
           <div className="relative w-full sm:w-56">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#94a3b8]" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 z-10 h-3.5 w-3.5 -translate-y-1/2 text-white/50" />
             <input
               type="text"
               value={epFilter}
               onChange={(e) => setEpFilter(e.target.value)}
               placeholder="Jump to episode # or title..."
-              className="h-9 w-full rounded-full border border-[#1f2a40] bg-[#0d121d] pl-8 pr-3 text-xs text-[#f8fafc] placeholder-[#94a3b8]/60 outline-none focus:border-[#38bdf8]"
+              className="apple-glass-input h-9 w-full rounded-full pl-8 pr-3 text-xs text-[#f8fafc] placeholder-white/40"
             />
           </div>
         )}
@@ -92,10 +92,10 @@ export default function EpisodeGridClient({
               key={r.label}
               type="button"
               onClick={() => setRangeIdx(i)}
-              className={`shrink-0 rounded-full border px-3 py-1 font-mono text-xs font-semibold transition ${
+              className={`shrink-0 rounded-full px-3 py-1 font-mono text-xs font-semibold transition ${
                 i === rangeIdx
-                  ? "border-[#38bdf8] bg-[#38bdf8] text-[#050811]"
-                  : "border-[#1f2a40] bg-[#0d121d] text-[#94a3b8] hover:text-[#f8fafc]"
+                  ? "apple-glass-pill-active text-white"
+                  : "apple-glass-pill text-white/60 hover:text-white"
               }`}
             >
               {r.label}
@@ -105,7 +105,7 @@ export default function EpisodeGridClient({
       )}
 
       {visible.length === 0 ? (
-        <div className="rounded-2xl border border-[#1f2a40] bg-[#0d121d] p-8 text-center text-sm text-[#94a3b8]">
+        <div className="apple-glass rounded-2xl p-8 text-center text-sm text-white/60">
           No episodes match &ldquo;{epFilter}&rdquo;.
         </div>
       ) : (
@@ -116,13 +116,13 @@ export default function EpisodeGridClient({
               <Link
                 key={ep._id}
                 href={`/watch/${encodeURIComponent(ep.uid)}?origin=${encodeURIComponent(animeId)}&slug=${encodeURIComponent(animeSlug)}`}
-                className={`mw-reveal-item mw-interactive group flex items-center gap-3 overflow-hidden rounded-xl border p-2.5 transition active:scale-[0.99] ${
+                className={`mw-reveal-item mw-interactive group flex items-center gap-3 overflow-hidden rounded-2xl p-2.5 transition active:scale-[0.99] ${
                   isWatched
-                    ? "border-[#38bdf8]/60 bg-[#141b2b]"
-                    : "border-[#1f2a40] bg-[#0d121d] hover:border-[#38bdf8]/60 hover:bg-[#141b2b]"
+                    ? "apple-glass-pill-active"
+                    : "apple-glass hover:border-white/25"
                 }`}
               >
-                <div className="relative h-16 w-28 shrink-0 overflow-hidden rounded-lg bg-[#141b2b]">
+                <div className="relative h-16 w-28 shrink-0 overflow-hidden rounded-xl bg-white/[0.04]">
                   {ep.image ? (
                     <img
                       src={ep.image}
@@ -131,8 +131,8 @@ export default function EpisodeGridClient({
                       className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
                     />
                   ) : null}
-                  <div className="absolute inset-0 flex items-center justify-center bg-black/45 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
-                    <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#38bdf8] text-[#050811] transition-transform duration-300 group-hover:scale-110">
+                  <div className="absolute inset-0 flex items-center justify-center bg-black/35 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
+                    <div className="flex h-8 w-8 items-center justify-center rounded-full border border-white/60 bg-white/90 text-[#05070c] shadow-lg backdrop-blur-xl transition-transform duration-300 group-hover:scale-110">
                       <Play className="h-3.5 w-3.5 fill-current ml-0.5" />
                     </div>
                   </div>

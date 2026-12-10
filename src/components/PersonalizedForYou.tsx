@@ -97,26 +97,26 @@ export default function PersonalizedForYou() {
 
   if (genres.length === 0) {
     return (
-      <section className="rounded-2xl border border-[#1f2a40] bg-gradient-to-r from-[#0d121d] via-[#101829] to-[#0d121d] p-4 sm:p-5">
+      <section className="apple-glass rounded-2xl p-4 sm:p-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#38bdf8]/15 text-[#38bdf8]">
+            <div className="apple-glass-pill flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[#7dd3fc]">
               <Sparkles className="h-4 w-4" />
             </div>
             <div>
               <h2 className="text-sm sm:text-base font-semibold text-[#f8fafc]">
                 Personalise your feed, {displayName}
               </h2>
-              <p className="text-xs text-[#94a3b8]">
+              <p className="text-xs text-white/60">
                 Pick your favourite anime genres in your profile to unlock tailored picks here.
               </p>
             </div>
           </div>
           <Link
             href="/profile"
-            className="mw-interactive inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full border border-[#38bdf8]/40 bg-[#38bdf8]/15 px-4 py-2 text-xs font-bold text-[#38bdf8] transition hover:bg-[#38bdf8]/25"
+            className="mw-interactive apple-glass-pill inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold text-white transition hover:bg-white/[0.14]"
           >
-            <SlidersHorizontal className="h-3.5 w-3.5" />
+            <SlidersHorizontal className="h-3.5 w-3.5 text-[#7dd3fc]" />
             Choose genres
           </Link>
         </div>
@@ -149,7 +149,7 @@ export default function PersonalizedForYou() {
           {[0, 1, 2, 3, 4, 5].map((i) => (
             <div
               key={i}
-              className="aspect-[2/3] animate-pulse rounded-xl bg-[#0d121d] border border-[#1f2a40]"
+              className="aspect-[2/3] animate-pulse rounded-2xl bg-white/[0.05] border border-white/10"
             />
           ))}
         </div>

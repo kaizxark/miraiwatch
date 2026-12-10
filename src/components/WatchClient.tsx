@@ -164,9 +164,9 @@ export default function WatchClient({ data, slug }: WatchClientProps) {
             </p>
           )}
 
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-2xl border border-[#1f2a40] bg-[#0d121d] p-4">
+          <div className="apple-glass flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-2xl p-4">
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-[#38bdf8]">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-[#7dd3fc]">
                 {effectiveSlug ? (
                   <Link
                     href={`/anime/${encodeURIComponent(effectiveSlug)}`}
@@ -177,7 +177,7 @@ export default function WatchClient({ data, slug }: WatchClientProps) {
                 ) : (
                   <span>{animeData?.title || "Anime"}</span>
                 )}
-                <span className="text-[#94a3b8]">·</span>
+                <span className="text-white/45">·</span>
                 <span className="font-mono">EP {episode.number}</span>
               </div>
               <h1 className="mt-1 truncate text-sm sm:text-lg font-semibold text-[#f8fafc]">
@@ -189,10 +189,10 @@ export default function WatchClient({ data, slug }: WatchClientProps) {
               <button
                 type="button"
                 onClick={() => setAutoNext((v) => !v)}
-                className={`mw-interactive rounded-full border px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs font-semibold transition ${
+                className={`mw-interactive rounded-full px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs font-semibold transition ${
                   autoNext
-                    ? "border-[#38bdf8]/50 bg-[#38bdf8]/15 text-[#38bdf8]"
-                    : "border-[#1f2a40] bg-[#141b2b] text-[#94a3b8]"
+                    ? "apple-glass-pill-active text-white"
+                    : "apple-glass-pill text-white/60 hover:text-white"
                 }`}
               >
                 Autoplay: {autoNext ? "On" : "Off"}
@@ -203,7 +203,7 @@ export default function WatchClient({ data, slug }: WatchClientProps) {
                   type="button"
                   onClick={() => void switchEpisode(prevEp.uid)}
                   disabled={isSwitchingEpisode}
-                  className="mw-interactive inline-flex items-center gap-1 rounded-full border border-[#1f2a40] bg-[#141b2b] px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs font-semibold text-[#f8fafc] transition hover:border-[#38bdf8]/60 disabled:cursor-wait disabled:opacity-50"
+                  className="mw-interactive apple-glass-pill inline-flex items-center gap-1 rounded-full px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs font-semibold text-[#f8fafc] transition hover:bg-white/[0.14] disabled:cursor-wait disabled:opacity-50"
                 >
                   <ChevronLeft className="h-4 w-4" />
                   Prev
@@ -215,7 +215,7 @@ export default function WatchClient({ data, slug }: WatchClientProps) {
                   type="button"
                   onClick={() => void switchEpisode(nextEp.uid)}
                   disabled={isSwitchingEpisode}
-                  className="mw-interactive inline-flex items-center gap-1 rounded-full bg-[#38bdf8] px-3.5 py-1.5 sm:px-4 sm:py-2 text-xs font-bold text-[#050811] transition hover:opacity-90 disabled:cursor-wait disabled:opacity-50"
+                  className="mw-interactive apple-glass-cta inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 sm:px-4 sm:py-2 text-xs font-bold transition hover:opacity-95 disabled:cursor-wait disabled:opacity-50"
                 >
                   Next
                   <ChevronRight className="h-4 w-4" />
@@ -226,13 +226,13 @@ export default function WatchClient({ data, slug }: WatchClientProps) {
         </div>
 
         <aside className="lg:col-span-4 xl:col-span-3">
-          <div className="flex h-[380px] sm:h-[460px] lg:h-[540px] flex-col overflow-hidden rounded-2xl border border-[#1f2a40] bg-[#0d121d]">
-            <div className="flex items-center justify-between gap-2 border-b border-[#1f2a40] px-4 py-3">
+          <div className="apple-glass flex h-[380px] sm:h-[460px] lg:h-[540px] flex-col overflow-hidden rounded-2xl">
+            <div className="flex items-center justify-between gap-2 border-b border-white/[0.08] px-4 py-3">
               <div className="flex items-center gap-2 shrink-0">
-                <ListVideo className="h-4 w-4 text-[#38bdf8]" />
+                <ListVideo className="h-4 w-4 text-[#7dd3fc]" />
                 <h2 className="text-sm font-semibold text-[#f8fafc]">Episodes</h2>
               </div>
-              <span className="font-mono text-xs text-[#94a3b8]">
+              <span className="font-mono text-xs text-white/55">
                 {episodeList.length}
               </span>
             </div>
@@ -246,15 +246,15 @@ export default function WatchClient({ data, slug }: WatchClientProps) {
             )}
 
             {episodeList.length > 12 && (
-              <div className="border-b border-[#1f2a40] p-2.5">
+              <div className="border-b border-white/[0.08] p-2.5">
                 <div className="relative">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#94a3b8]" />
+                  <Search className="pointer-events-none absolute left-3 top-1/2 z-10 h-3.5 w-3.5 -translate-y-1/2 text-white/50" />
                   <input
                     type="text"
                     value={epSearch}
                     onChange={(e) => setEpSearch(e.target.value)}
                     placeholder="Filter episode..."
-                    className="h-8 w-full rounded-full border border-[#1f2a40] bg-[#07090f] pl-8 pr-3 text-xs text-[#f8fafc] placeholder-[#94a3b8]/60 outline-none focus:border-[#38bdf8]"
+                    className="apple-glass-input h-8 w-full rounded-full pl-8 pr-3 text-xs text-[#f8fafc] placeholder-white/40"
                   />
                 </div>
               </div>
@@ -274,13 +274,13 @@ export default function WatchClient({ data, slug }: WatchClientProps) {
                     aria-pressed={isActive}
                     className={`mw-reveal-item mw-interactive flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-xs transition disabled:cursor-wait ${
                       isActive
-                        ? "bg-[#38bdf8]/15 border border-[#38bdf8]/40 text-[#f8fafc]"
-                        : "hover:bg-[#141b2b] text-[#94a3b8] hover:text-[#f8fafc]"
+                        ? "apple-glass-pill-active text-white"
+                        : "hover:bg-white/[0.08] text-white/60 hover:text-white"
                     }`}
                   >
                     <span
                       className={`w-8 shrink-0 font-mono font-semibold ${
-                        isActive ? "text-[#38bdf8]" : "text-[#94a3b8]/60"
+                        isActive ? "text-[#7dd3fc]" : "text-white/40"
                       }`}
                     >
                       {ep.number}

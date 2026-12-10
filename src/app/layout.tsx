@@ -7,6 +7,7 @@ import NavigationProgress from "@/components/NavigationProgress";
 import MiraiLogo from "@/components/MiraiLogo";
 import { AuthProvider } from "@/components/AuthProvider";
 import BottomPillNav from "@/components/BottomPillNav";
+import FocusModalityGuard from "@/components/FocusModalityGuard";
 
 const urbanist = Urbanist({
   variable: "--font-urbanist",
@@ -27,7 +28,7 @@ const geistMono = Geist_Mono({
 });
 
 export const viewport: Viewport = {
-  themeColor: "#07090f",
+  themeColor: "#05070c",
   colorScheme: "dark",
   width: "device-width",
   initialScale: 1,
@@ -63,16 +64,17 @@ export default function RootLayout({
     <html
       lang="en"
       className={`${urbanist.variable} ${fraunces.variable} ${geistMono.variable} dark h-full antialiased`}
-      style={{ colorScheme: "dark", backgroundColor: "#07090f" }}
+      style={{ colorScheme: "dark", backgroundColor: "#05070c" }}
     >
-      <body className="min-h-full flex flex-col bg-[#07090f] text-[#f8fafc] selection:bg-[#38bdf8]/30 selection:text-[#f8fafc]">
+      <body className="min-h-full flex flex-col bg-[#05070c] text-[#f8fafc] selection:bg-white/25 selection:text-[#f8fafc]">
         <AuthProvider>
+          <FocusModalityGuard />
           <Suspense fallback={null}>
             <NavigationProgress />
           </Suspense>
           <Navbar />
           <main className="flex-1 w-full">{children}</main>
-          <footer className="mt-14 border-t border-[#1f2a40] bg-[#07090f] w-full pb-20 sm:pb-24">
+          <footer className="mt-14 border-t border-white/[0.08] bg-white/[0.02] backdrop-blur-xl w-full pb-24">
             <div className="flex w-full flex-col items-center justify-between gap-4 px-4 py-7 text-xs text-[#94a3b8] sm:flex-row sm:px-6 lg:px-10 xl:px-14">
               <div className="flex flex-wrap items-center justify-center gap-2.5">
                 <MiraiLogo className="h-6 w-6 shrink-0" />
@@ -85,10 +87,10 @@ export default function RootLayout({
                 href="https://shaik0.netlify.app"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="mw-interactive inline-flex items-center gap-1 font-medium text-[#94a3b8] transition hover:text-[#38bdf8]"
+                className="mw-interactive inline-flex items-center gap-1 font-medium text-white/60 transition hover:text-white"
               >
                 Built with <span aria-label="love">❤️</span> by{" "}
-                <span className="font-semibold text-[#f8fafc] underline decoration-[#38bdf8]/50 underline-offset-4 hover:text-[#38bdf8]">
+                <span className="font-semibold text-[#f8fafc] underline decoration-white/30 underline-offset-4 hover:decoration-white/70">
                   Ehtesham
                 </span>
               </a>

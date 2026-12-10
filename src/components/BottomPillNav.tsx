@@ -63,12 +63,12 @@ export default function BottomPillNav() {
       active: isHome,
       renderIcon: (active: boolean) => (
         <Home
-          className={`h-[17px] w-[17px] transition-all duration-200 ${
+          className={`h-[17px] w-[17px] transition-colors duration-200 ${
             active
-              ? "text-[#38bdf8] drop-shadow-[0_0_8px_rgba(56,189,248,0.45)]"
-              : "text-[#8899b0] group-hover:text-[#e2e8f0]"
+              ? "text-white drop-shadow-[0_1px_6px_rgba(255,255,255,0.35)]"
+              : "text-white/55 group-hover:text-white/85"
           }`}
-          strokeWidth={active ? 2.3 : 1.9}
+          strokeWidth={active ? 2.25 : 1.85}
         />
       ),
     },
@@ -78,12 +78,12 @@ export default function BottomPillNav() {
       active: isSearch,
       renderIcon: (active: boolean) => (
         <Search
-          className={`h-[17px] w-[17px] transition-all duration-200 ${
+          className={`h-[17px] w-[17px] transition-colors duration-200 ${
             active
-              ? "text-[#38bdf8] drop-shadow-[0_0_8px_rgba(56,189,248,0.45)]"
-              : "text-[#8899b0] group-hover:text-[#e2e8f0]"
+              ? "text-white drop-shadow-[0_1px_6px_rgba(255,255,255,0.35)]"
+              : "text-white/55 group-hover:text-white/85"
           }`}
-          strokeWidth={active ? 2.4 : 1.9}
+          strokeWidth={active ? 2.35 : 1.85}
         />
       ),
     },
@@ -100,13 +100,13 @@ export default function BottomPillNav() {
                 alt="Profile"
                 className={`h-[18px] w-[18px] rounded-full object-cover transition-all duration-200 ${
                   active
-                    ? "ring-[1.5px] ring-[#38bdf8] shadow-[0_0_8px_rgba(56,189,248,0.4)]"
+                    ? "ring-[1.5px] ring-white/80"
                     : "ring-1 ring-white/25 group-hover:ring-white/50"
                 }`}
               />
               <span
                 aria-hidden="true"
-                className="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full border border-[#0a0f1a] bg-emerald-400"
+                className="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full border border-[#0b0f18] bg-emerald-400"
               />
             </span>
           );
@@ -116,26 +116,26 @@ export default function BottomPillNav() {
             <span
               className={`relative flex h-[18px] w-[18px] items-center justify-center rounded-full text-[10px] font-bold transition-all duration-200 ${
                 active
-                  ? "bg-[#38bdf8] text-[#050811] shadow-[0_0_10px_rgba(56,189,248,0.4)]"
-                  : "bg-[#1a263d] text-[#cbd5e1] ring-1 ring-white/15 group-hover:ring-[#38bdf8]/40"
+                  ? "bg-white text-[#05070c]"
+                  : "bg-white/15 text-white/80 ring-1 ring-white/20"
               }`}
             >
               {userInitial}
               <span
                 aria-hidden="true"
-                className="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full border border-[#0a0f1a] bg-emerald-400"
+                className="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full border border-[#0b0f18] bg-emerald-400"
               />
             </span>
           );
         }
         return (
           <User
-            className={`h-[17px] w-[17px] transition-all duration-200 ${
+            className={`h-[17px] w-[17px] transition-colors duration-200 ${
               active
-                ? "text-[#38bdf8] drop-shadow-[0_0_8px_rgba(56,189,248,0.45)]"
-                : "text-[#8899b0] group-hover:text-[#e2e8f0]"
+                ? "text-white drop-shadow-[0_1px_6px_rgba(255,255,255,0.35)]"
+                : "text-white/55 group-hover:text-white/85"
             }`}
-            strokeWidth={active ? 2.3 : 1.9}
+            strokeWidth={active ? 2.25 : 1.85}
           />
         );
       },
@@ -164,9 +164,9 @@ export default function BottomPillNav() {
     >
       <nav
         aria-label="Primary bottom navigation"
-        className="pointer-events-auto relative grid w-[282px] sm:w-[312px] grid-cols-3 items-center rounded-full border border-white/[0.09] bg-[#080c16]/82 p-1.5 shadow-[0_22px_50px_-12px_rgba(0,0,0,0.95),0_4px_16px_-4px_rgba(0,0,0,0.7),inset_0_1px_0_0_rgba(255,255,255,0.1)] backdrop-blur-2xl backdrop-saturate-150"
+        className="apple-glass-elevated pointer-events-auto relative grid w-[282px] sm:w-[312px] grid-cols-3 items-center rounded-full p-1.5"
       >
-        {/* Sliding Active Capsule */}
+        {/* Sliding Liquid Glass Lens */}
         <span
           aria-hidden="true"
           style={{
@@ -175,7 +175,7 @@ export default function BottomPillNav() {
                 ? `translate3d(${activeIndex * 100}%, 0, 0)`
                 : "translate3d(0, 0, 0) scale(0.95)",
           }}
-          className={`pointer-events-none absolute bottom-1.5 left-1.5 top-1.5 w-[calc((100%-0.75rem)/3)] rounded-full border border-[#38bdf8]/35 bg-gradient-to-b from-[#17243b]/95 to-[#0f1727]/95 shadow-[inset_0_1px_0_0_rgba(125,211,252,0.2),0_6px_18px_-6px_rgba(56,189,248,0.35)] transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          className={`apple-glass-pill-active pointer-events-none absolute bottom-1.5 left-1.5 top-1.5 w-[calc((100%-0.75rem)/3)] rounded-full transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
             activeIndex >= 0 ? "opacity-100" : "opacity-0"
           }`}
         />
@@ -186,14 +186,14 @@ export default function BottomPillNav() {
             href={item.href}
             onClick={(e) => handleItemClick(e, item.href)}
             aria-current={item.active ? "page" : undefined}
-            className="group relative z-10 flex h-10 sm:h-11 items-center justify-center gap-1.5 rounded-full px-2 text-[11px] sm:text-xs font-semibold tracking-tight whitespace-nowrap select-none transition-transform duration-150 active:scale-[0.95] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#38bdf8]"
+            className="group relative z-10 flex h-10 sm:h-11 items-center justify-center gap-1.5 rounded-full px-2 text-[11px] sm:text-xs font-semibold tracking-tight whitespace-nowrap select-none transition-transform duration-150 active:scale-[0.95]"
           >
             {item.renderIcon(item.active)}
             <span
               className={`transition-colors duration-200 ${
                 item.active
-                  ? "text-[#f8fafc]"
-                  : "text-[#8899b0] group-hover:text-[#e2e8f0]"
+                  ? "text-white"
+                  : "text-white/55 group-hover:text-white/85"
               }`}
             >
               {item.label}

@@ -23,7 +23,7 @@ export default function Navbar() {
     null;
 
   return (
-    <nav className="sticky top-0 z-50 flex w-full items-center justify-between gap-3 border-b border-[#1f2a40]/70 bg-[#07090f]/90 px-4 py-2.5 sm:px-6 sm:py-3 backdrop-blur-xl lg:px-10 xl:px-14">
+    <nav className="sticky top-0 z-50 flex w-full items-center justify-between gap-3 border-b border-white/[0.08] bg-[#080b13]/58 px-4 py-2.5 sm:px-6 sm:py-3 backdrop-blur-2xl backdrop-saturate-180 shadow-[inset_0_-1px_0_rgba(255,255,255,0.04)] lg:px-10 xl:px-14">
       <Link
         href="/"
         aria-label="MiraiWatch home"
@@ -41,35 +41,35 @@ export default function Navbar() {
           <InstallPrompt />
           <Link
             href="/"
-            className="mw-interactive inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold text-[#94a3b8] transition hover:bg-[#141b2b] hover:text-[#f8fafc]"
+            className="mw-interactive inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold text-white/65 transition hover:bg-white/[0.08] hover:text-white"
           >
-            <Compass className="h-3.5 w-3.5 text-[#38bdf8]" />
+            <Compass className="h-3.5 w-3.5 text-[#7dd3fc]" />
             Discover
           </Link>
           <Link
             href="/search?genre=Action"
-            className="mw-interactive inline-flex items-center gap-1.5 rounded-full border border-[#1f2a40] bg-[#0d121d] px-3.5 py-2 text-xs font-semibold text-[#f8fafc] transition hover:border-[#38bdf8]/60"
+            className="mw-interactive apple-glass-pill inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold text-[#f8fafc] transition hover:bg-white/[0.12] hover:border-white/25"
           >
-            <Flame className="h-3.5 w-3.5 text-[#38bdf8]" />
+            <Flame className="h-3.5 w-3.5 text-[#7dd3fc]" />
             Browse
           </Link>
         </div>
 
         {loading ? (
-          <div className="h-9 w-20 animate-pulse rounded-full bg-[#141b2b]" />
+          <div className="h-9 w-20 animate-pulse rounded-full bg-white/[0.08]" />
         ) : user ? (
           <Link
             href="/profile"
-            className="mw-interactive inline-flex items-center gap-2 rounded-full border border-[#1f2a40] bg-[#0d121d] py-1 pl-1.5 pr-3 text-xs font-semibold text-[#f8fafc] transition hover:border-[#38bdf8]/60 hover:bg-[#141b2b]"
+            className="mw-interactive apple-glass-pill inline-flex items-center gap-2 rounded-full py-1 pl-1.5 pr-3 text-xs font-semibold text-[#f8fafc] transition hover:bg-white/[0.12] hover:border-white/25"
           >
             {avatarUrl ? (
               <img
                 src={avatarUrl}
                 alt={displayName}
-                className="h-6 w-6 rounded-full object-cover border border-[#38bdf8]/40"
+                className="h-6 w-6 rounded-full object-cover ring-1 ring-white/25"
               />
             ) : (
-              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#38bdf8]/20 text-[#38bdf8]">
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/[0.14] text-[#f8fafc]">
                 <UserIcon className="h-3.5 w-3.5" />
               </span>
             )}
@@ -78,7 +78,7 @@ export default function Navbar() {
         ) : (
           <Link
             href="/login"
-            className="mw-interactive inline-flex items-center gap-1.5 rounded-full bg-[#38bdf8] px-3.5 py-2 text-xs font-bold text-[#050811] shadow-[0_6px_18px_-6px_rgba(56,189,248,0.6)] transition hover:opacity-90"
+            className="mw-interactive apple-glass-cta inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition"
           >
             <LogIn className="h-3.5 w-3.5" />
             Sign in

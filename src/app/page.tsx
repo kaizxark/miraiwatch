@@ -38,7 +38,7 @@ export default async function HomePage() {
             <Link
               key={genre}
               href={`/search?genre=${encodeURIComponent(genre)}`}
-              className="mw-interactive shrink-0 rounded-full border border-[#1f2a40] bg-[#0d121d] px-3.5 py-1.5 text-xs font-semibold text-[#94a3b8] transition hover:border-[#38bdf8]/60 hover:bg-[#141b2b] hover:text-[#f8fafc]"
+              className="mw-interactive apple-glass-pill shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold text-white/70 transition hover:bg-white/[0.12] hover:text-white"
             >
               {genre}
             </Link>
@@ -66,8 +66,8 @@ export default async function HomePage() {
         <Suspense
           fallback={
             <div className="space-y-3 animate-pulse" aria-label="Loading more anime">
-              <div className="h-7 w-64 rounded-lg bg-[#141b2b]" />
-              <div className="h-64 rounded-2xl bg-[#0d121d]" />
+              <div className="h-7 w-64 rounded-lg bg-white/[0.06]" />
+              <div className="h-64 rounded-2xl bg-white/[0.04]" />
             </div>
           }
         >

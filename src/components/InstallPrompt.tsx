@@ -40,7 +40,7 @@ export default function InstallPrompt() {
           setDeferredPrompt(null);
         }
       }}
-      className="inline-flex items-center gap-1.5 rounded-full border border-[#38bdf8]/40 bg-[#38bdf8]/15 px-3 py-1.5 text-xs font-semibold text-[#38bdf8] transition hover:bg-[#38bdf8] hover:text-[#050811]"
+      className="apple-glass-pill inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-white/90 transition hover:bg-white/[0.14] hover:text-white"
     >
       <Download className="h-3.5 w-3.5" />
       Install App

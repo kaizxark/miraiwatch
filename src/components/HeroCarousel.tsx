@@ -99,8 +99,8 @@ export default function HeroCarousel({ slides }: { slides: AniListMedia[] }) {
 
         <div key={`hero-copy-${current.id}`} className="mw-hero-copy relative z-10 flex h-full w-full items-end px-4 pb-10 sm:px-6 sm:pb-12 lg:px-10 xl:px-14">
           <div className="w-full max-w-2xl space-y-2.5 sm:space-y-3.5">
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-[#38bdf8]/40 bg-[#38bdf8]/15 px-2.5 py-1 text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-[#38bdf8] backdrop-blur-md">
-              <Sparkles className="h-3 w-3" />
+            <div className="apple-glass-pill inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-white/90">
+              <Sparkles className="h-3 w-3 text-[#7dd3fc]" />
               Trending #{idx + 1} · 1080p English Sub
             </div>
 
@@ -155,7 +155,7 @@ export default function HeroCarousel({ slides }: { slides: AniListMedia[] }) {
               type="button"
               onClick={() => setIdx((prev) => (prev - 1 + slides.length) % slides.length)}
               aria-label="Previous slide"
-              className="mw-interactive absolute left-3 top-1/2 z-20 -translate-y-1/2 hidden md:flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-black/45 text-white opacity-0 backdrop-blur-md transition group-hover/hero:opacity-100 hover:border-[#38bdf8]/60 hover:bg-black/75"
+              className="mw-interactive apple-glass-pill absolute left-3 top-1/2 z-20 -translate-y-1/2 hidden md:flex h-10 w-10 items-center justify-center rounded-full text-white opacity-0 transition group-hover/hero:opacity-100 hover:bg-white/20"
             >
               <ChevronLeft className="h-5 w-5" />
             </button>
@@ -163,22 +163,22 @@ export default function HeroCarousel({ slides }: { slides: AniListMedia[] }) {
               type="button"
               onClick={() => setIdx((prev) => (prev + 1) % slides.length)}
               aria-label="Next slide"
-              className="mw-interactive absolute right-3 top-1/2 z-20 -translate-y-1/2 hidden md:flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-black/45 text-white opacity-0 backdrop-blur-md transition group-hover/hero:opacity-100 hover:border-[#38bdf8]/60 hover:bg-black/75"
+              className="mw-interactive apple-glass-pill absolute right-3 top-1/2 z-20 -translate-y-1/2 hidden md:flex h-10 w-10 items-center justify-center rounded-full text-white opacity-0 transition group-hover/hero:opacity-100 hover:bg-white/20"
             >
               <ChevronRight className="h-5 w-5" />
             </button>
 
-            <div className="absolute bottom-4 right-4 z-20 flex items-center gap-1 lg:right-10 xl:right-14">
+            <div className="absolute bottom-4 right-4 z-20 flex items-center gap-1.5 lg:right-10 xl:right-14">
               {slides.map((s, i) => (
                 <button
                   key={s.id}
                   type="button"
                   onClick={() => setIdx(i)}
                   aria-label={`Go to slide ${i + 1}`}
-                  className={`h-1 rounded-full transition-[width,background-color] duration-200 ${
+                  className={`h-1.5 rounded-full transition-[width,background-color] duration-200 ${
                     i === idx
-                      ? "w-4 bg-[#38bdf8]/90"
-                      : "w-1 bg-white/30 hover:bg-white/60"
+                      ? "w-5 bg-white/95"
+                      : "w-1.5 bg-white/30 hover:bg-white/60"
                   }`}
                 />
               ))}

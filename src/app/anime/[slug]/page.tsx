@@ -42,7 +42,7 @@ export default async function AnimeDetailPage({
 
     return (
       <div className="mw-page-enter mw-stagger w-full space-y-8 sm:space-y-10 px-4 py-6 sm:px-6 sm:py-8 lg:px-10 xl:px-14">
-        <section className="relative overflow-hidden rounded-2xl border border-[#1f2a40] bg-[#0d121d] p-5 sm:p-8">
+        <section className="apple-glass relative overflow-hidden rounded-3xl p-5 sm:p-8">
           {backdrop && (
             <img
               src={backdrop}
@@ -57,10 +57,10 @@ export default async function AnimeDetailPage({
                 <img
                   src={poster}
                   alt={title}
-                  className="h-60 w-40 sm:h-72 sm:w-48 rounded-xl object-cover shadow-2xl border border-[#1f2a40]"
+                  className="h-60 w-40 sm:h-72 sm:w-48 rounded-2xl object-cover shadow-2xl border border-white/15"
                 />
               ) : (
-                <div className="h-60 w-40 sm:h-72 sm:w-48 rounded-xl bg-[#141b2b]" />
+                <div className="h-60 w-40 sm:h-72 sm:w-48 rounded-2xl bg-white/[0.06]" />
               )}
             </div>
 
@@ -69,28 +69,28 @@ export default async function AnimeDetailPage({
                 {title}
               </h1>
 
-              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5 text-xs text-[#f8fafc]">
+              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 text-xs text-[#f8fafc]">
                 {score && (
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[#38bdf8]/40 bg-[#38bdf8]/15 px-3 py-1 font-mono font-semibold text-[#38bdf8]">
-                    <Star className="h-3.5 w-3.5 fill-[#38bdf8]" />
+                  <span className="apple-glass-pill inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-mono font-semibold text-white">
+                    <Star className="h-3.5 w-3.5 fill-[#7dd3fc] text-[#7dd3fc]" />
                     {score}
                   </span>
                 )}
                 {media.format && (
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[#1f2a40] bg-[#141b2b]/90 px-3 py-1">
-                    <Layers className="h-3.5 w-3.5 text-[#38bdf8]" />
+                  <span className="apple-glass-pill inline-flex items-center gap-1.5 rounded-full px-3 py-1">
+                    <Layers className="h-3.5 w-3.5 text-[#7dd3fc]" />
                     {media.format}
                   </span>
                 )}
                 {media.duration && (
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[#1f2a40] bg-[#141b2b]/90 px-3 py-1">
-                    <Clock className="h-3.5 w-3.5 text-[#38bdf8]" />
+                  <span className="apple-glass-pill inline-flex items-center gap-1.5 rounded-full px-3 py-1">
+                    <Clock className="h-3.5 w-3.5 text-[#7dd3fc]" />
                     {media.duration} min
                   </span>
                 )}
                 {media.seasonYear && (
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[#1f2a40] bg-[#141b2b]/90 px-3 py-1">
-                    <Calendar className="h-3.5 w-3.5 text-[#38bdf8]" />
+                  <span className="apple-glass-pill inline-flex items-center gap-1.5 rounded-full px-3 py-1">
+                    <Calendar className="h-3.5 w-3.5 text-[#7dd3fc]" />
                     {media.season ? `${media.season} ` : ""}
                     {media.seasonYear}
                   </span>
@@ -102,7 +102,7 @@ export default async function AnimeDetailPage({
                   {media.genres.map((g) => (
                     <span
                       key={g}
-                      className="rounded-full border border-[#1f2a40] bg-[#07090f]/80 px-3 py-1 text-xs text-[#94a3b8]"
+                      className="rounded-full border border-white/[0.12] bg-white/[0.05] px-3 py-1 text-xs text-white/70"
                     >
                       {g}
                     </span>
@@ -169,7 +169,7 @@ export default async function AnimeDetailPage({
 
   return (
     <div className="mw-page-enter mw-stagger w-full space-y-8 sm:space-y-10 px-4 py-6 sm:px-6 sm:py-8 lg:px-10 xl:px-14">
-      <section className="relative overflow-hidden rounded-2xl border border-[#1f2a40] bg-[#0d121d] p-5 sm:p-8">
+      <section className="apple-glass relative overflow-hidden rounded-3xl p-5 sm:p-8">
         {poster && (
           <img
             src={poster}
@@ -184,10 +184,10 @@ export default async function AnimeDetailPage({
               <img
                 src={poster}
                 alt={englishTitle}
-                className="h-60 w-40 sm:h-72 sm:w-48 rounded-xl object-cover shadow-2xl border border-[#1f2a40]"
+                className="h-60 w-40 sm:h-72 sm:w-48 rounded-2xl object-cover shadow-2xl border border-white/15"
               />
             ) : (
-              <div className="h-60 w-40 sm:h-72 sm:w-48 rounded-xl bg-[#141b2b]" />
+              <div className="h-60 w-40 sm:h-72 sm:w-48 rounded-2xl bg-white/[0.06]" />
             )}
           </div>
 
@@ -196,22 +196,22 @@ export default async function AnimeDetailPage({
               {englishTitle}
             </h1>
 
-            <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5 text-xs text-[#f8fafc]">
+            <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 text-xs text-[#f8fafc]">
               {anime.type && (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#1f2a40] bg-[#141b2b]/90 px-3 py-1">
-                  <Layers className="h-3.5 w-3.5 text-[#38bdf8]" />
+                <span className="apple-glass-pill inline-flex items-center gap-1.5 rounded-full px-3 py-1">
+                  <Layers className="h-3.5 w-3.5 text-[#7dd3fc]" />
                   {anime.type}
                 </span>
               )}
               {anime.duration && (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#1f2a40] bg-[#141b2b]/90 px-3 py-1">
-                  <Clock className="h-3.5 w-3.5 text-[#38bdf8]" />
+                <span className="apple-glass-pill inline-flex items-center gap-1.5 rounded-full px-3 py-1">
+                  <Clock className="h-3.5 w-3.5 text-[#7dd3fc]" />
                   {anime.duration} min
                 </span>
               )}
               {anime.animeSeason?.year && (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#1f2a40] bg-[#141b2b]/90 px-3 py-1">
-                  <Calendar className="h-3.5 w-3.5 text-[#38bdf8]" />
+                <span className="apple-glass-pill inline-flex items-center gap-1.5 rounded-full px-3 py-1">
+                  <Calendar className="h-3.5 w-3.5 text-[#7dd3fc]" />
                   {anime.animeSeason.season} {anime.animeSeason.year}
                 </span>
               )}
@@ -222,7 +222,7 @@ export default async function AnimeDetailPage({
                 {anime.genres.map((g) => (
                   <span
                     key={g}
-                    className="rounded-full border border-[#1f2a40] bg-[#07090f]/80 px-3 py-1 text-xs text-[#94a3b8]"
+                    className="rounded-full border border-white/[0.12] bg-white/[0.05] px-3 py-1 text-xs text-white/70"
                   >
                     {g}
                   </span>

@@ -2,23 +2,23 @@
 
 :root,
 .dark {
-  --background: #07090f;
+  --background: #05070c;
   --foreground: #f8fafc;
-  --card: #0d121d;
+  --card: rgba(255, 255, 255, 0.05);
   --card-foreground: #f8fafc;
-  --popover: #111827;
+  --popover: rgba(22, 26, 38, 0.78);
   --popover-foreground: #f8fafc;
   --primary: #f8fafc;
-  --primary-foreground: #07090f;
-  --secondary: #141b2b;
+  --primary-foreground: #05070c;
+  --secondary: rgba(255, 255, 255, 0.07);
   --secondary-foreground: #f8fafc;
-  --muted: #141b2b;
-  --muted-foreground: #94a3b8;
-  --accent: #1b2438;
+  --muted: rgba(255, 255, 255, 0.05);
+  --muted-foreground: rgba(235, 240, 250, 0.62);
+  --accent: rgba(255, 255, 255, 0.1);
   --accent-foreground: #f8fafc;
   --destructive: #ef4444;
-  --border: #1f2a40;
-  --input: #1f2a40;
+  --border: rgba(255, 255, 255, 0.13);
+  --input: rgba(255, 255, 255, 0.12);
   --ring: #38bdf8;
   --brand: #38bdf8;
   --mw-ease-out: cubic-bezier(0.22, 0.68, 0, 1);
@@ -28,10 +28,16 @@
 html,
 body {
   background-color: var(--background);
+  background-image:
+    radial-gradient(ellipse 80% 50% at 15% -10%, rgba(56, 189, 248, 0.1), transparent 60%),
+    radial-gradient(ellipse 65% 45% at 88% 8%, rgba(99, 102, 241, 0.07), transparent 55%),
+    radial-gradient(ellipse 70% 50% at 50% 105%, rgba(56, 189, 248, 0.06), transparent 60%);
+  background-attachment: fixed;
   color: var(--foreground);
-  font-family: var(--font-urbanist), system-ui, -apple-system, sans-serif;
+  font-family: var(--font-urbanist), system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   overflow-x: clip;
   max-width: 100%;
+  overscroll-behavior-y: none;
 }
 
 .font-serif-brand {
@@ -44,6 +50,105 @@ body {
 
 .font-mono {
   font-family: var(--font-geist-mono), monospace;
+}
+
+/* ────────────────────── Apple Liquid Glass System ────────────────────── */
+.apple-glass {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.075) 0%,
+    rgba(255, 255, 255, 0.028) 100%
+  );
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.2),
+    inset 0 -1px 0 0 rgba(255, 255, 255, 0.04),
+    0 20px 44px -18px rgba(0, 0, 0, 0.75);
+}
+
+.apple-glass-elevated {
+  background: linear-gradient(
+    180deg,
+    rgba(32, 37, 52, 0.66) 0%,
+    rgba(14, 17, 26, 0.78) 100%
+  );
+  backdrop-filter: blur(36px) saturate(195%);
+  -webkit-backdrop-filter: blur(36px) saturate(195%);
+  border: 1px solid rgba(255, 255, 255, 0.17);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.28),
+    inset 0 -1px 0 0 rgba(255, 255, 255, 0.05),
+    0 24px 56px -14px rgba(0, 0, 0, 0.88),
+    0 6px 20px -4px rgba(0, 0, 0, 0.55);
+}
+
+.apple-glass-pill {
+  background: rgba(255, 255, 255, 0.065);
+  backdrop-filter: blur(20px) saturate(170%);
+  -webkit-backdrop-filter: blur(20px) saturate(170%);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.16);
+}
+
+.apple-glass-pill-active {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.24) 0%,
+    rgba(255, 255, 255, 0.12) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.44),
+    0 6px 18px -4px rgba(0, 0, 0, 0.45);
+}
+
+.apple-glass-input {
+  background: rgba(255, 255, 255, 0.055);
+  backdrop-filter: blur(20px) saturate(165%);
+  -webkit-backdrop-filter: blur(20px) saturate(165%);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.12);
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.apple-glass-input:hover {
+  background: rgba(255, 255, 255, 0.075);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.apple-glass-input:focus {
+  outline: none;
+  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(255, 255, 255, 0.3);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.2),
+    0 8px 24px -8px rgba(0, 0, 0, 0.55);
+}
+
+.apple-glass-cta {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.96) 0%,
+    rgba(232, 240, 252, 0.9) 100%
+  );
+  color: #05070c;
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  box-shadow:
+    inset 0 1px 0 0 #ffffff,
+    0 10px 28px -8px rgba(255, 255, 255, 0.28);
+}
+
+.apple-glass-cta:hover {
+  background: linear-gradient(
+    180deg,
+    #ffffff 0%,
+    rgba(240, 247, 255, 0.95) 100%
+  );
 }
 
 .home-card-row {
@@ -99,9 +204,9 @@ body {
   background: linear-gradient(
     to top,
     var(--background) 0%,
-    rgba(7, 9, 15, 0.92) 34%,
-    rgba(7, 9, 15, 0.5) 68%,
-    rgba(7, 9, 15, 0.25) 100%
+    rgba(5, 7, 12, 0.92) 34%,
+    rgba(5, 7, 12, 0.48) 68%,
+    rgba(5, 7, 12, 0.22) 100%
   );
 }
 
@@ -110,7 +215,7 @@ body {
   max-width: 42rem;
   overflow-y: auto;
   scrollbar-width: thin;
-  scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
+  scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
 }
 
 .hero-description {
@@ -129,7 +234,7 @@ body {
 
 .hero-description-toggle {
   margin-top: 0.2rem;
-  color: #7dd3fc;
+  color: rgba(255, 255, 255, 0.85);
   font-size: 0.72rem;
   font-weight: 700;
   text-decoration: underline;
@@ -137,7 +242,7 @@ body {
 }
 
 .hero-description-toggle:hover {
-  color: #bae6fd;
+  color: #ffffff;
 }
 
 .anime-description.is-collapsed {
@@ -149,7 +254,7 @@ body {
 
 .anime-description-toggle {
   margin-top: 0.35rem;
-  color: #7dd3fc;
+  color: rgba(255, 255, 255, 0.85);
   font-size: 0.75rem;
   font-weight: 700;
   text-decoration: underline;
@@ -157,7 +262,7 @@ body {
 }
 
 .anime-description-toggle:hover {
-  color: #bae6fd;
+  color: #ffffff;
 }
 
 @media (min-width: 640px) {
@@ -176,9 +281,9 @@ body {
       linear-gradient(to top, var(--background) 0%, transparent 38%),
       linear-gradient(
         to right,
-        rgba(7, 9, 15, 0.94) 0%,
-        rgba(7, 9, 15, 0.65) 36%,
-        rgba(7, 9, 15, 0.15) 70%,
+        rgba(5, 7, 12, 0.94) 0%,
+        rgba(5, 7, 12, 0.64) 36%,
+        rgba(5, 7, 12, 0.14) 70%,
         transparent 100%
       );
   }
@@ -191,12 +296,19 @@ body {
   justify-content: center;
   gap: 0.5rem;
   border-radius: 9999px;
-  background: var(--ring);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.97) 0%,
+    rgba(232, 240, 252, 0.9) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.85);
   padding: 0 1.4rem;
   font-size: 0.9rem;
   font-weight: 800;
-  color: #050811;
-  box-shadow: 0 8px 24px -6px rgba(56, 189, 248, 0.45);
+  color: #05070c;
+  box-shadow:
+    inset 0 1px 0 0 #ffffff,
+    0 12px 28px -8px rgba(0, 0, 0, 0.65);
   transition: opacity 0.15s ease, transform 0.15s ease;
 }
 
@@ -209,7 +321,7 @@ body {
 }
 
 .hero-cta:hover {
-  opacity: 0.92;
+  opacity: 0.94;
   transform: translateY(-1px);
 }
 
@@ -220,9 +332,11 @@ body {
   justify-content: center;
   gap: 0.5rem;
   border-radius: 9999px;
-  border: 1px solid rgba(248, 250, 252, 0.16);
-  background: rgba(13, 18, 29, 0.76);
-  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.24);
   padding: 0 1.15rem;
   font-size: 0.9rem;
   font-weight: 700;
@@ -239,8 +353,8 @@ body {
 }
 
 .hero-dl:hover {
-  background: rgba(20, 27, 43, 0.92);
-  border-color: rgba(56, 189, 248, 0.45);
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.3);
 }
 
 /* Snapped Baseline Top 10 Rank Numerals */
@@ -255,8 +369,8 @@ body {
   -webkit-text-stroke: 1.25px rgba(248, 250, 252, 0.94);
   background-image: repeating-linear-gradient(
     128deg,
-    rgba(56, 189, 248, 0.95) 0,
-    rgba(56, 189, 248, 0.95) 2px,
+    rgba(255, 255, 255, 0.85) 0,
+    rgba(255, 255, 255, 0.85) 2px,
     transparent 2px,
     transparent 5.5px
   );
@@ -303,14 +417,19 @@ body {
   scrollbar-width: none;
 }
 
-/* Motion stays CSS-only and favors transform/opacity so content is never blocked by animation work. */
-:where(a, button, input, select) {
+/* Pointer clicks/taps never leave sticky focus borders; keyboard Tab still shows clean focus rings. */
+:where(a, button, input, select, textarea, summary, [tabindex]) {
   -webkit-tap-highlight-color: transparent;
 }
 
-:where(a, button, select):focus-visible {
-  outline: 2px solid rgba(56, 189, 248, 0.9);
-  outline-offset: 3px;
+:where(a, button, input, select, textarea, summary, [tabindex]):focus,
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: none;
+}
+
+html[data-focus-mode="keyboard"] :where(a, button, select):focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.65);
+  outline-offset: 2px;
 }
 
 .mw-interactive {

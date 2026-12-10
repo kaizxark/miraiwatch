@@ -35,9 +35,9 @@ export default function SeasonSelector({
 
   if (compact) {
     return (
-      <div className="space-y-2 border-b border-[#1f2a40] p-3">
-        <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#94a3b8]">
-          <Layers className="h-3.5 w-3.5 text-[#38bdf8]" />
+      <div className="space-y-2 border-b border-white/[0.08] p-3">
+        <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-white/55">
+          <Layers className="h-3.5 w-3.5 text-[#7dd3fc]" />
           <span>Seasons</span>
         </div>
         <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5">
@@ -48,10 +48,10 @@ export default function SeasonSelector({
                 key={s.id}
                 href={`/anime/id-${s.id}`}
                 title={s.title}
-                className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
+                className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
                   active
-                    ? "border-[#38bdf8] bg-[#38bdf8] text-[#050811]"
-                    : "border-[#1f2a40] bg-[#141b2b] text-[#94a3b8] hover:border-[#38bdf8]/50 hover:text-[#f8fafc]"
+                    ? "apple-glass-pill-active text-white"
+                    : "apple-glass-pill text-white/60 hover:text-white"
                 }`}
               >
                 {s.format === "MOVIE" ? "Movie" : `S${idx + 1}`}
@@ -86,27 +86,27 @@ export default function SeasonSelector({
                 <Link
                   key={s.id}
                   href={`/anime/id-${s.id}`}
-                  className={`group flex w-64 sm:w-auto sm:min-w-[220px] sm:max-w-[280px] shrink-0 snap-start items-center gap-3 rounded-xl border p-2.5 transition active:scale-[0.98] ${
+                  className={`group flex w-64 sm:w-auto sm:min-w-[220px] sm:max-w-[280px] shrink-0 snap-start items-center gap-3 rounded-2xl p-2.5 transition active:scale-[0.98] ${
                     active
-                      ? "border-[#38bdf8] bg-[#141b2b] shadow-[0_0_20px_-6px_rgba(56,189,248,0.4)]"
-                      : "border-[#1f2a40] bg-[#0d121d] hover:border-[#38bdf8]/60 hover:bg-[#141b2b]"
+                      ? "apple-glass-pill-active"
+                      : "apple-glass hover:border-white/25"
                   }`}
                 >
                   {s.coverImage ? (
                     <img
                       src={s.coverImage}
                       alt={s.title}
-                      className="h-14 w-10 shrink-0 rounded-lg object-cover border border-[#1f2a40]"
+                      className="h-14 w-10 shrink-0 rounded-xl object-cover border border-white/15"
                     />
                   ) : (
-                    <div className="h-14 w-10 shrink-0 rounded-lg bg-[#141b2b]" />
+                    <div className="h-14 w-10 shrink-0 rounded-xl bg-white/[0.06]" />
                   )}
                   <div className="min-w-0 flex-1">
                     <span
-                      className={`inline-block rounded px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase ${
+                      className={`inline-block rounded-md px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase ${
                         active
-                          ? "bg-[#38bdf8] text-[#050811]"
-                          : "bg-[#141b2b] text-[#38bdf8]"
+                          ? "bg-white text-[#05070c]"
+                          : "bg-white/10 text-[#7dd3fc]"
                       }`}
                     >
                       {badge}
@@ -140,7 +140,7 @@ export default function SeasonSelector({
               <Link
                 key={r.id}
                 href={`/anime/id-${r.id}`}
-                className="flex items-center gap-2.5 shrink-0 rounded-xl border border-[#1f2a40] bg-[#0d121d] px-3 py-2 text-xs transition hover:border-[#38bdf8]/60 hover:bg-[#141b2b]"
+                className="apple-glass flex items-center gap-2.5 shrink-0 rounded-2xl px-3 py-2 text-xs transition hover:border-white/25"
               >
                 {r.coverImage && (
                   <img

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Loader2, Search, Sparkles, X } from "lucide-react";
 import AnimeCard from "@/components/AnimeCard";
 
@@ -101,42 +102,40 @@ async function queryAniListDirect(
 }
 
 export default function SearchExperienceClient({
-  initialQuery,
-  initialGenre,
-  initialResults,
+  initialQuery = "",
+  initialGenre = "",
+  initialResults = [],
 }: {
-  initialQuery: string;
-  initialGenre: string;
-  initialResults: SearchCardItem[];
+  initialQuery?: string;
+  initialGenre?: string;
+  initialResults?: SearchCardItem[];
 }) {
-  const [inputValue, setInputValue] = useState(initialQuery);
-  const [activeQuery, setActiveQuery] = useState(initialQuery);
-  const [activeGenre, setActiveGenre] = useState(initialGenre);
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const urlQuery = (searchParams.get("q") ?? initialQuery).trim();
+  const urlGenre = (searchParams.get("genre") ?? initialGenre).trim();
+  const urlAuto = searchParams.get("auto") === "1";
+
+  const [inputValue, setInputValue] = useState(urlGenre ? "" : urlQuery);
+  const [activeQuery, setActiveQuery] = useState(urlGenre ? "" : urlQuery);
+  const [activeGenre, setActiveGenre] = useState(urlGenre);
   const [results, setResults] = useState<SearchCardItem[]>(initialResults);
-  const [loading, setLoading] = useState(false);
-  const [hasError, setHasError] = useState(false);
-  const [syncedPropSig, setSyncedPropSig] = useState(
-    `${initialQuery}::${initialGenre}`
+  const [loading, setLoading] = useState(
+    initialResults.length === 0 && Boolean(urlQuery || urlGenre)
   );
+  const [hasError, setHasError] = useState(false);
 
   const inputRef = useRef<HTMLInputElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const requestIdRef = useRef(0);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastHandledSigRef = useRef<string | null>(
+    initialResults.length > 0 ? `${urlQuery}::${urlGenre}` : null
+  );
 
-  const incomingSig = `${initialQuery}::${initialGenre}`;
-  if (incomingSig !== syncedPropSig) {
-    setSyncedPropSig(incomingSig);
-    setInputValue(initialQuery);
-    setActiveQuery(initialQuery);
-    setActiveGenre(initialGenre);
-    setResults(initialResults);
-    setLoading(false);
-    setHasError(false);
-  }
-
-  // Seed cache with SSR payload so revisiting the initial query is instant
+  // Seed cache with SSR payload if provided
   useEffect(() => {
+    if (initialResults.length === 0) return;
     if (initialGenre) {
       clientCache.set(`genre:${initialGenre.toLowerCase()}`, initialResults);
     } else if (initialQuery) {
@@ -145,7 +144,12 @@ export default function SearchExperienceClient({
   }, [initialGenre, initialQuery, initialResults]);
 
   const executeSearch = useCallback(
-    async (opts: { q?: string; genre?: string; syncUrl?: boolean }) => {
+    async (opts: {
+      q?: string;
+      genre?: string;
+      syncUrl?: boolean;
+      autoRedirect?: boolean;
+    }) => {
       const nextQ = (opts.q ?? "").trim();
       const nextGenre = (opts.genre ?? "").trim();
 
@@ -157,6 +161,9 @@ export default function SearchExperienceClient({
 
       const reqId = ++requestIdRef.current;
       setHasError(false);
+
+      const sig = nextGenre ? `::${nextGenre}` : `${nextQ}::`;
+      lastHandledSigRef.current = sig;
 
       if (opts.syncUrl !== false) {
         const nextUrl = nextGenre
@@ -188,6 +195,10 @@ export default function SearchExperienceClient({
         : `q:${nextQ.toLowerCase()}`;
       const cached = clientCache.get(cacheKey);
       if (cached) {
+        if (opts.autoRedirect && cached.length > 0) {
+          router.replace(`/anime/id-${cached[0].id}`);
+          return;
+        }
         setResults(cached);
         setLoading(false);
         return;
@@ -213,7 +224,6 @@ export default function SearchExperienceClient({
             ? `/api/search?genre=${encodeURIComponent(nextGenre)}`
             : `/api/search?q=${encodeURIComponent(nextQ)}`;
           const res = await fetch(apiUrl, {
-            cache: "no-store",
             signal: controller.signal,
           });
           if (!res.ok) throw new Error("API search failed");
@@ -224,6 +234,10 @@ export default function SearchExperienceClient({
         if (requestIdRef.current !== reqId) return;
         if (items.length > 0) {
           clientCache.set(cacheKey, items);
+          if (opts.autoRedirect) {
+            router.replace(`/anime/id-${items[0].id}`);
+            return;
+          }
         }
         setResults(items);
       } catch (err) {
@@ -237,18 +251,28 @@ export default function SearchExperienceClient({
         }
       }
     },
-    []
+    [router]
   );
 
+  // Sync with external URL changes (e.g. Navbar Browse link, Home genre pills, browser back/forward)
   useEffect(() => {
-    if (!initialQuery && !initialGenre) {
-      inputRef.current?.focus();
-    }
+    const incomingSig = urlGenre ? `::${urlGenre}` : `${urlQuery}::`;
+    if (incomingSig === lastHandledSigRef.current) return;
+    setInputValue(urlGenre ? "" : urlQuery);
+    void executeSearch({
+      q: urlGenre ? "" : urlQuery,
+      genre: urlGenre,
+      syncUrl: false,
+      autoRedirect: urlAuto && !urlGenre,
+    });
+  }, [urlQuery, urlGenre, urlAuto, executeSearch]);
+
+  useEffect(() => {
     return () => {
       abortRef.current?.abort();
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
-  }, [initialQuery, initialGenre]);
+  }, []);
 
   const handleInputChange = (val: string) => {
     setInputValue(val);
@@ -260,7 +284,7 @@ export default function SearchExperienceClient({
     const trimmed = val.trim();
     if (!trimmed) {
       if (!activeGenre) {
-        executeSearch({});
+        void executeSearch({});
       }
       return;
     }
@@ -268,7 +292,7 @@ export default function SearchExperienceClient({
     if (trimmed.length < 2) return;
 
     debounceRef.current = setTimeout(() => {
-      executeSearch({ q: trimmed });
+      void executeSearch({ q: trimmed });
     }, 240);
   };
 
@@ -277,47 +301,47 @@ export default function SearchExperienceClient({
     inputRef.current?.blur();
     const trimmed = inputValue.trim();
     if (!trimmed) {
-      executeSearch({});
+      void executeSearch({});
       return;
     }
-    executeSearch({ q: trimmed });
+    void executeSearch({ q: trimmed });
   };
 
   const handleClear = () => {
     setInputValue("");
-    executeSearch({});
+    void executeSearch({});
     inputRef.current?.focus();
   };
 
   const handleGenreSelect = (genre: string) => {
     setInputValue("");
     if (activeGenre.toLowerCase() === genre.toLowerCase()) {
-      executeSearch({});
+      void executeSearch({});
       return;
     }
-    executeSearch({ genre });
+    void executeSearch({ genre });
   };
 
   return (
     <div className="mw-page-enter w-full space-y-6 px-4 py-6 sm:px-6 sm:py-8 lg:px-10 xl:px-14">
       <div className="relative w-full max-w-2xl">
         <form onSubmit={handleSubmit} className="relative flex items-center">
-          <Search className="pointer-events-none absolute left-4 h-4 w-4 text-[#94a3b8]" />
+          <Search className="pointer-events-none absolute left-4 z-10 h-4 w-4 text-white/55" />
           <input
             ref={inputRef}
             type="text"
             value={inputValue}
             onChange={(e) => handleInputChange(e.target.value)}
             placeholder="Search anime by title, e.g. Frieren, Jujutsu Kaisen..."
-            className="h-12 w-full rounded-full border border-[#1f2a40] bg-[#0d121d] pl-11 pr-28 text-sm font-medium text-[#f8fafc] placeholder-[#94a3b8]/60 outline-none transition hover:border-[#38bdf8]/40 focus:border-[#38bdf8] focus:ring-2 focus:ring-[#38bdf8]/20"
+            className="apple-glass-input h-12 w-full rounded-full pl-11 pr-28 text-sm font-medium text-[#f8fafc] placeholder-white/40"
           />
           {loading ? (
-            <Loader2 className="absolute right-[88px] h-4 w-4 animate-spin text-[#38bdf8]" />
+            <Loader2 className="absolute right-[88px] z-10 h-4 w-4 animate-spin text-[#7dd3fc]" />
           ) : inputValue ? (
             <button
               type="button"
               onClick={handleClear}
-              className="absolute right-[84px] rounded-full p-1.5 text-[#94a3b8] hover:text-[#f8fafc]"
+              className="absolute right-[84px] z-10 rounded-full p-1.5 text-white/55 hover:text-white"
               aria-label="Clear search"
             >
               <X className="h-4 w-4" />
@@ -325,7 +349,7 @@ export default function SearchExperienceClient({
           ) : null}
           <button
             type="submit"
-            className="mw-interactive absolute right-1.5 rounded-full bg-[#38bdf8] px-4 py-2 text-xs font-bold text-[#050811] transition hover:opacity-90"
+            className="mw-interactive apple-glass-cta absolute right-1.5 z-10 rounded-full px-4 py-2 text-xs font-bold transition"
           >
             Search
           </button>
@@ -335,9 +359,9 @@ export default function SearchExperienceClient({
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           {activeGenre ? (
-            <Sparkles className="h-5 w-5 text-[#38bdf8]" />
+            <Sparkles className="h-5 w-5 text-[#7dd3fc]" />
           ) : (
-            <Search className="h-5 w-5 text-[#38bdf8]" />
+            <Search className="h-5 w-5 text-[#7dd3fc]" />
           )}
           <h1 className="text-lg sm:text-xl font-semibold tracking-tight text-[#f8fafc]">
             {activeGenre
@@ -348,7 +372,7 @@ export default function SearchExperienceClient({
           </h1>
         </div>
         {!loading && results.length > 0 && (
-          <span className="font-mono text-xs text-[#94a3b8]">
+          <span className="font-mono text-xs text-white/55">
             {results.length} titles
           </span>
         )}
@@ -363,10 +387,10 @@ export default function SearchExperienceClient({
               key={g}
               type="button"
               onClick={() => handleGenreSelect(g)}
-              className={`mw-interactive shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
+              className={`mw-interactive shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                 isCurrent
-                  ? "border-[#38bdf8] bg-[#38bdf8] text-[#050811]"
-                  : "border-[#1f2a40] bg-[#0d121d] text-[#94a3b8] hover:border-[#38bdf8]/60 hover:text-[#f8fafc]"
+                  ? "apple-glass-pill-active text-white"
+                  : "apple-glass-pill text-white/65 hover:bg-white/[0.12] hover:text-white"
               }`}
             >
               {g}
@@ -379,17 +403,17 @@ export default function SearchExperienceClient({
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 animate-pulse">
           {Array.from({ length: 16 }).map((_, i) => (
             <div key={i} className="space-y-2">
-              <div className="aspect-[2/3] w-full rounded-xl bg-[#141b2b]" />
-              <div className="h-3.5 w-3/4 rounded bg-[#141b2b]" />
+              <div className="aspect-[2/3] w-full rounded-2xl bg-white/[0.06]" />
+              <div className="h-3.5 w-3/4 rounded bg-white/[0.06]" />
             </div>
           ))}
         </div>
       ) : hasError ? (
-        <div className="rounded-2xl border border-red-500/30 bg-red-500/10 p-8 text-center text-sm text-red-200">
+        <div className="apple-glass rounded-2xl border-red-500/30 p-8 text-center text-sm text-red-200">
           Search could not reach AniList right now. Please try again in a moment.
         </div>
       ) : results.length === 0 ? (
-        <div className="rounded-2xl border border-[#1f2a40] bg-[#0d121d] p-10 sm:p-12 text-center text-sm text-[#94a3b8]">
+        <div className="apple-glass rounded-2xl p-10 sm:p-12 text-center text-sm text-white/60">
           {activeQuery
             ? `No anime found matching "${activeQuery}". Try a different English or Romaji title.`
             : "Type at least 2 characters above or pick a genre to browse."}

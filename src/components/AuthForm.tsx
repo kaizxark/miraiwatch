@@ -181,15 +181,15 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
 
   return (
     <div className="mw-page-enter mx-auto flex min-h-[calc(100vh-14rem)] w-full max-w-md flex-col justify-center px-4 py-10">
-      <div className="rounded-3xl border border-[#1f2a40] bg-[#0d121d] p-6 sm:p-8 shadow-2xl">
+      <div className="apple-glass-elevated rounded-3xl p-6 sm:p-8">
         <div className="mb-6 flex flex-col items-center text-center">
-          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-[#1f2a40] bg-[#141b2b]">
+          <div className="apple-glass-pill mb-3 flex h-12 w-12 items-center justify-center rounded-2xl">
             <MiraiLogo className="h-7 w-7" />
           </div>
           <h1 className="text-2xl font-bold tracking-tight text-[#f8fafc]">
             {isSignup ? "Create your account" : "Welcome back"}
           </h1>
-          <p className="mt-1 text-xs sm:text-sm text-[#94a3b8]">
+          <p className="mt-1 text-xs sm:text-sm text-white/60">
             {isSignup
               ? "Sync your watchlist, episode progress, and preferences."
               : "Sign in to pick up right where you left off."}
@@ -197,7 +197,7 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
         </div>
 
         {!isConfigured && (
-          <div className="mb-5 flex items-start gap-2.5 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs text-amber-200">
+          <div className="mb-5 flex items-start gap-2.5 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs text-amber-200 backdrop-blur-md">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
             <div>
               <p className="font-semibold">Supabase credentials missing</p>
@@ -211,14 +211,14 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
         )}
 
         {error && (
-          <div className="mb-4 flex items-start gap-2.5 rounded-2xl border border-red-500/30 bg-red-500/10 p-3.5 text-xs text-red-200">
+          <div className="mb-4 flex items-start gap-2.5 rounded-2xl border border-red-500/30 bg-red-500/10 p-3.5 text-xs text-red-200 backdrop-blur-md">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
             <span>{error}</span>
           </div>
         )}
 
         {successMsg && (
-          <div className="mb-4 flex items-start gap-2.5 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-3.5 text-xs text-emerald-200">
+          <div className="mb-4 flex items-start gap-2.5 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-3.5 text-xs text-emerald-200 backdrop-blur-md">
             <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
             <span>{successMsg}</span>
           </div>
@@ -228,10 +228,10 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
           type="button"
           onClick={handleGoogleSignIn}
           disabled={oauthLoading || submitting}
-          className="mw-interactive flex h-11 w-full items-center justify-center gap-2.5 rounded-full border border-[#1f2a40] bg-[#141b2b] px-4 text-sm font-semibold text-[#f8fafc] transition hover:border-[#38bdf8]/50 hover:bg-[#1b2438] disabled:opacity-60"
+          className="mw-interactive apple-glass-pill flex h-11 w-full items-center justify-center gap-2.5 rounded-full px-4 text-sm font-semibold text-[#f8fafc] transition hover:bg-white/[0.12] disabled:opacity-60"
         >
           {oauthLoading ? (
-            <Loader2 className="h-4 w-4 animate-spin text-[#38bdf8]" />
+            <Loader2 className="h-4 w-4 animate-spin text-[#7dd3fc]" />
           ) : (
             <GoogleIcon />
           )}
@@ -239,11 +239,11 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
         </button>
 
         <div className="my-5 flex items-center gap-3">
-          <div className="h-px flex-1 bg-[#1f2a40]" />
-          <span className="text-[11px] font-medium uppercase tracking-wider text-[#94a3b8]">
+          <div className="h-px flex-1 bg-white/[0.1]" />
+          <span className="text-[11px] font-medium uppercase tracking-wider text-white/45">
             or with email
           </span>
-          <div className="h-px flex-1 bg-[#1f2a40]" />
+          <div className="h-px flex-1 bg-white/[0.1]" />
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -251,19 +251,19 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
             <div className="space-y-1.5">
               <label
                 htmlFor="display-name"
-                className="block text-xs font-semibold text-[#94a3b8]"
+                className="block text-xs font-semibold text-white/65"
               >
                 Display name
               </label>
               <div className="relative flex items-center">
-                <User className="pointer-events-none absolute left-3.5 h-4 w-4 text-[#94a3b8]" />
+                <User className="pointer-events-none absolute left-3.5 z-10 h-4 w-4 text-white/45" />
                 <input
                   id="display-name"
                   type="text"
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
                   placeholder="Ehtesham"
-                  className="h-11 w-full rounded-xl border border-[#1f2a40] bg-[#07090f] pl-10 pr-4 text-sm text-[#f8fafc] placeholder-[#94a3b8]/50 outline-none transition focus:border-[#38bdf8] focus:ring-2 focus:ring-[#38bdf8]/20"
+                  className="apple-glass-input h-11 w-full rounded-xl pl-10 pr-4 text-sm text-[#f8fafc] placeholder-white/35"
                 />
               </div>
             </div>
@@ -272,12 +272,12 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
           <div className="space-y-1.5">
             <label
               htmlFor="email"
-              className="block text-xs font-semibold text-[#94a3b8]"
+              className="block text-xs font-semibold text-white/65"
             >
               Email address
             </label>
             <div className="relative flex items-center">
-              <Mail className="pointer-events-none absolute left-3.5 h-4 w-4 text-[#94a3b8]" />
+              <Mail className="pointer-events-none absolute left-3.5 z-10 h-4 w-4 text-white/45" />
               <input
                 id="email"
                 type="email"
@@ -286,7 +286,7 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="h-11 w-full rounded-xl border border-[#1f2a40] bg-[#07090f] pl-10 pr-4 text-sm text-[#f8fafc] placeholder-[#94a3b8]/50 outline-none transition focus:border-[#38bdf8] focus:ring-2 focus:ring-[#38bdf8]/20"
+                className="apple-glass-input h-11 w-full rounded-xl pl-10 pr-4 text-sm text-[#f8fafc] placeholder-white/35"
               />
             </div>
           </div>
@@ -294,12 +294,12 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
           <div className="space-y-1.5">
             <label
               htmlFor="password"
-              className="block text-xs font-semibold text-[#94a3b8]"
+              className="block text-xs font-semibold text-white/65"
             >
               Password
             </label>
             <div className="relative flex items-center">
-              <Lock className="pointer-events-none absolute left-3.5 h-4 w-4 text-[#94a3b8]" />
+              <Lock className="pointer-events-none absolute left-3.5 z-10 h-4 w-4 text-white/45" />
               <input
                 id="password"
                 type={showPassword ? "text" : "password"}
@@ -309,13 +309,13 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="At least 6 characters"
-                className="h-11 w-full rounded-xl border border-[#1f2a40] bg-[#07090f] pl-10 pr-11 text-sm text-[#f8fafc] placeholder-[#94a3b8]/50 outline-none transition focus:border-[#38bdf8] focus:ring-2 focus:ring-[#38bdf8]/20"
+                className="apple-glass-input h-11 w-full rounded-xl pl-10 pr-11 text-sm text-[#f8fafc] placeholder-white/35"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((prev) => !prev)}
                 aria-label={showPassword ? "Hide password" : "Show password"}
-                className="absolute right-3 rounded-lg p-1 text-[#94a3b8] hover:text-[#f8fafc]"
+                className="absolute right-3 z-10 rounded-lg p-1 text-white/50 hover:text-white"
               >
                 {showPassword ? (
                   <EyeOff className="h-4 w-4" />
@@ -329,18 +329,18 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
           <button
             type="submit"
             disabled={submitting || oauthLoading}
-            className="mw-interactive flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#38bdf8] text-sm font-bold text-[#050811] shadow-[0_8px_24px_-6px_rgba(56,189,248,0.5)] transition hover:opacity-95 disabled:opacity-60"
+            className="mw-interactive apple-glass-cta flex h-11 w-full items-center justify-center gap-2 rounded-full text-sm font-bold transition hover:opacity-95 disabled:opacity-60"
           >
             {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
             <span>{isSignup ? "Create account" : "Sign in"}</span>
           </button>
         </form>
 
-        <p className="mt-6 text-center text-xs text-[#94a3b8]">
+        <p className="mt-6 text-center text-xs text-white/55">
           {isSignup ? "Already have an account? " : "New to MiraiWatch? "}
           <Link
             href={isSignup ? "/login" : "/signup"}
-            className="font-semibold text-[#38bdf8] hover:underline underline-offset-4"
+            className="font-semibold text-[#7dd3fc] hover:underline underline-offset-4"
           >
             {isSignup ? "Sign in" : "Create one"}
           </Link>
