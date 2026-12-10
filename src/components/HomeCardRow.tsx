@@ -105,7 +105,7 @@ export default function HomeCardRow({
 
       <div
         ref={scrollerRef}
-        className="mw-reveal-grid no-scrollbar -mx-4 flex snap-x snap-proximity gap-3.5 overflow-x-auto px-4 scroll-pl-4 pb-2 scroll-smooth sm:-mx-6 sm:px-6 sm:scroll-pl-6 lg:-mx-10 lg:px-10 lg:scroll-pl-10 xl:-mx-14 xl:px-14 xl:scroll-pl-14"
+        className="no-scrollbar -mx-4 flex snap-x snap-proximity gap-3.5 overflow-x-auto px-4 scroll-pl-4 pb-2 scroll-smooth sm:-mx-6 sm:px-6 sm:scroll-pl-6 lg:-mx-10 lg:px-10 lg:scroll-pl-10 xl:-mx-14 xl:px-14 xl:scroll-pl-14"
       >
         {filtered.map((item, idx) => {
           const displayTitle = (item.title.english || item.title.romaji || "").trim();
@@ -115,11 +115,11 @@ export default function HomeCardRow({
           return (
             <div
               key={item.id}
-              className={`mw-reveal-item ${
+              className={
                 ranked
                   ? "w-[162px] sm:w-[192px] md:w-[210px] shrink-0 snap-start"
                   : "w-[136px] sm:w-[162px] md:w-[180px] shrink-0 snap-start"
-              }`}
+              }
             >
               <AnimeCard
                 title={displayTitle}

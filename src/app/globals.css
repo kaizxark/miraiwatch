@@ -308,7 +308,7 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
-:where(a, button, input, select):focus-visible {
+:where(a, button, select):focus-visible {
   outline: 2px solid rgba(56, 189, 248, 0.9);
   outline-offset: 3px;
 }
@@ -330,14 +330,17 @@ body {
   transition: transform 260ms var(--mw-ease-spring);
 }
 
-.mw-hero-copy,
 .mw-pop-in,
 .mw-player-feedback {
   animation: mw-soft-enter 300ms var(--mw-ease-out) both;
 }
 
+.mw-hero-copy {
+  animation: mw-hero-copy-in 220ms ease-out both;
+}
+
 .mw-hero-image {
-  animation: mw-hero-settle 800ms var(--mw-ease-out) both;
+  animation: mw-hero-settle 420ms ease-out both;
 }
 
 .mw-page-enter {
@@ -374,8 +377,13 @@ body {
 }
 
 @keyframes mw-hero-settle {
-  from { opacity: 0.72; transform: scale(1.025); }
-  to { opacity: 1; transform: scale(1); }
+  from { opacity: 0.88; }
+  to { opacity: 1; }
+}
+
+@keyframes mw-hero-copy-in {
+  from { opacity: 0.94; }
+  to { opacity: 1; }
 }
 
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {

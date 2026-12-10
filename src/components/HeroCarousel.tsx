@@ -168,17 +168,17 @@ export default function HeroCarousel({ slides }: { slides: AniListMedia[] }) {
               <ChevronRight className="h-5 w-5" />
             </button>
 
-            <div className="absolute bottom-3 left-1/2 -translate-x-1/2 sm:left-auto sm:translate-x-0 sm:bottom-4 sm:right-6 z-20 flex items-center gap-1.5 lg:right-10 xl:right-14">
+            <div className="absolute bottom-4 right-4 z-20 flex items-center gap-1 lg:right-10 xl:right-14">
               {slides.map((s, i) => (
                 <button
                   key={s.id}
                   type="button"
                   onClick={() => setIdx(i)}
                   aria-label={`Go to slide ${i + 1}`}
-                  className={`h-1.5 rounded-full transition-all ${
+                  className={`h-1 rounded-full transition-[width,background-color] duration-200 ${
                     i === idx
-                      ? "w-6 bg-[#38bdf8]"
-                      : "w-1.5 bg-white/30 hover:bg-white/60"
+                      ? "w-4 bg-[#38bdf8]/90"
+                      : "w-1 bg-white/30 hover:bg-white/60"
                   }`}
                 />
               ))}
