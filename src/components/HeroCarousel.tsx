@@ -17,7 +17,7 @@ function cleanDesc(text: string | null) {
 
 export default function HeroCarousel({ slides }: { slides: AniListMedia[] }) {
   const [idx, setIdx] = useState(0);
-  const [descriptionExpanded, setDescriptionExpanded] = useState(false);
+  const [expandedDescriptionId, setExpandedDescriptionId] = useState<number | null>(null);
   const touchStartX = useRef<number | null>(null);
 
   useEffect(() => {
@@ -28,12 +28,9 @@ export default function HeroCarousel({ slides }: { slides: AniListMedia[] }) {
     return () => clearInterval(timer);
   }, [slides.length]);
 
-  useEffect(() => {
-    setDescriptionExpanded(false);
-  }, [idx]);
-
   if (slides.length === 0) return null;
   const current = slides[idx];
+  const descriptionExpanded = expandedDescriptionId === current.id;
   const title = (current.title.english || current.title.romaji || "").trim();
   const score = current.averageScore ? (current.averageScore / 10).toFixed(1) : null;
   const desktopArt = current.bannerImage || current.coverImage.extraLarge;
@@ -117,11 +114,13 @@ export default function HeroCarousel({ slides }: { slides: AniListMedia[] }) {
               {hasLongDescription && (
                 <button
                   type="button"
-                  onClick={() => setDescriptionExpanded((expanded) => !expanded)}
+                  onClick={() =>
+                    setExpandedDescriptionId(descriptionExpanded ? null : current.id)
+                  }
                   aria-expanded={descriptionExpanded}
                   className="hero-description-toggle"
                 >
-                  {descriptionExpanded ? "Show less" : "Read more"}
+                  {descriptionExpanded ? "Show less" : "Show more"}
                 </button>
               )}
             </div>

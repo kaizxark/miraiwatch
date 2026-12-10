@@ -10,6 +10,7 @@ import EpisodeGridClient from "@/components/EpisodeGridClient";
 import WatchResumeButton from "@/components/WatchResumeButton";
 import AsyncAnimeEpisodes from "@/components/AsyncAnimeEpisodes";
 import SeasonSelector from "@/components/SeasonSelector";
+import ExpandableDescription from "@/components/ExpandableDescription";
 
 export const revalidate = 1800;
 
@@ -109,9 +110,10 @@ export default async function AnimeDetailPage({
               )}
 
               {synopsis && (
-                <p className="text-xs sm:text-sm leading-relaxed text-[#f8fafc]/85 max-w-4xl text-left">
-                  {synopsis}
-                </p>
+                <ExpandableDescription
+                  text={synopsis}
+                  className="max-w-4xl text-left text-xs leading-relaxed text-[#f8fafc]/85 sm:text-sm"
+                />
               )}
             </div>
           </div>
@@ -216,9 +218,10 @@ export default async function AnimeDetailPage({
             )}
 
             {synopsis && (
-              <p className="text-xs sm:text-sm leading-relaxed text-[#f8fafc]/85 max-w-4xl text-left">
-                {synopsis}
-              </p>
+              <ExpandableDescription
+                text={synopsis}
+                className="max-w-4xl text-left text-xs leading-relaxed text-[#f8fafc]/85 sm:text-sm"
+              />
             )}
 
             {firstEp && (
