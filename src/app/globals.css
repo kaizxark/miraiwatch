@@ -75,6 +75,24 @@ body {
   display: block;
 }
 
+.hero-art-desktop {
+  display: none;
+}
+
+.hero-art-mobile {
+  display: block;
+}
+
+@media (min-width: 768px) {
+  .hero-art-desktop {
+    display: block;
+  }
+
+  .hero-art-mobile {
+    display: none;
+  }
+}
+
 .hero-shade {
   background: linear-gradient(
     to top,

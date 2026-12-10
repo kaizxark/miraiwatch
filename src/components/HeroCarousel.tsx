@@ -31,7 +31,8 @@ export default function HeroCarousel({ slides }: { slides: AniListMedia[] }) {
   const current = slides[idx];
   const title = (current.title.english || current.title.romaji || "").trim();
   const score = current.averageScore ? (current.averageScore / 10).toFixed(1) : null;
-  const art = current.bannerImage || current.coverImage.extraLarge;
+  const desktopArt = current.bannerImage || current.coverImage.extraLarge;
+  const mobileArt = current.coverImage.extraLarge || current.coverImage.large;
   const metaParts = [
     current.seasonYear,
     current.format || "Anime",
@@ -57,16 +58,30 @@ export default function HeroCarousel({ slides }: { slides: AniListMedia[] }) {
       }}
     >
       <div className="hero-slide relative w-full">
-        {art && (
-          <div className="hero-art">
+        {desktopArt && (
+          <div className="hero-art hero-art-desktop">
             <Image
               key={current.id}
-              src={art}
+              src={desktopArt}
               alt={title}
               fill
               priority={idx === 0}
               sizes="100vw"
               className="h-full w-full object-cover object-center transition-opacity duration-500"
+            />
+          </div>
+        )}
+
+        {mobileArt && (
+          <div className="hero-art hero-art-mobile">
+            <Image
+              key={`mobile-${current.id}`}
+              src={mobileArt}
+              alt={title}
+              fill
+              priority={idx === 0}
+              sizes="(max-width: 767px) 100vw, 0px"
+              className="h-full w-full object-cover object-[50%_18%] transition-opacity duration-500"
             />
           </div>
         )}
