@@ -77,7 +77,7 @@ export default function SeasonSelector({
             </h2>
           </div>
 
-          <div className="no-scrollbar -mx-4 flex snap-x snap-proximity gap-3 overflow-x-auto px-4 scroll-pl-4 pb-1 sm:mx-0 sm:px-0 sm:flex-wrap">
+          <div className="no-scrollbar -mx-4 -mt-1 flex snap-x snap-proximity gap-3 overflow-x-auto px-4 pt-1 scroll-pl-4 pb-1 sm:mx-0 sm:px-0 sm:flex-wrap">
             {seasons.map((s, idx) => {
               const active = s.id === currentId;
               const badge =

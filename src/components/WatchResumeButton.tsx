@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Play } from "lucide-react";
-import type { HistoryItem } from "@/components/ContinueWatching";
+import { fetchWatchHistory, type HistoryItem } from "@/lib/supabase/history";
+import { useAuth } from "@/components/AuthProvider";
 
 interface WatchResumeButtonProps {
   animeId: string;
@@ -18,19 +19,21 @@ export default function WatchResumeButton({
   firstEpUid,
   firstEpNumber,
 }: WatchResumeButtonProps) {
+  const { user, loading } = useAuth();
   const [saved, setSaved] = useState<HistoryItem | null>(null);
 
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem("kunai_history");
-      if (!raw) return;
-      const list: HistoryItem[] = JSON.parse(raw);
+    if (loading) return;
+    let cancelled = false;
+    fetchWatchHistory(24).then((list) => {
+      if (cancelled) return;
       const match = list.find((h) => h.origin === animeId);
       if (match) setSaved(match);
-    } catch {
-      // ignore storage errors
-    }
-  }, [animeId]);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [animeId, user, loading]);
 
   const targetUid = saved?.uid || firstEpUid;
   const targetEp = saved?.episodeNumber || firstEpNumber;

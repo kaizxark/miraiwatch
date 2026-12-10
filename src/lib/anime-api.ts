@@ -120,6 +120,7 @@ export interface EpisodeStreamPayload {
     image?: string;
     origin: string;
     streamUrl: string;
+    backupStreamUrl?: string;
     subtitles: SubtitleTrack[];
     skipData?: {
       op?: SkipSegment;
@@ -725,17 +726,21 @@ export async function searchAnime(q: string): Promise<AnimeSearchResult[]> {
   const clean = q.trim();
   if (!clean) return [];
   return cachedFetch(`ap_search:${clean.toLowerCase()}`, 15 * 60 * 1000, async () => {
-    const res = await fetch(
-      `${AP_BASE}/search?q=${encodeURIComponent(clean)}`,
-      {
-        headers: AP_HEADERS,
-        next: { revalidate: 900 },
-        signal: AbortSignal.timeout(6000),
-      }
-    );
-    if (!res.ok) return [];
-    const json = await res.json();
-    return Array.isArray(json?.data) ? json.data : [];
+    try {
+      const res = await fetch(
+        `${AP_BASE}/search?q=${encodeURIComponent(clean)}`,
+        {
+          headers: AP_HEADERS,
+          next: { revalidate: 900 },
+          signal: AbortSignal.timeout(6000),
+        }
+      );
+      if (!res.ok) return [];
+      const json = await res.json();
+      return Array.isArray(json?.data) ? json.data : [];
+    } catch {
+      return [];
+    }
   });
 }
 
@@ -966,23 +971,37 @@ async function fetchZokoPlayerPayload(
   epNum: number
 ): Promise<ZokoPlayerPayload | null> {
   for (const track of ["sub", "dub"] as const) {
-    try {
-      const res = await fetch(`${ZOKO_BASE}/stream/mal/${malId}/${epNum}/${track}`, {
-        headers: {
-          "User-Agent":
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
-        },
-        next: { revalidate: 300 },
-        signal: AbortSignal.timeout(6500),
-      });
-      if (!res.ok) continue;
-      const html = await res.text();
-      const match = html.match(/window\.__P="([^"]+)"/);
-      if (!match?.[1]) continue;
-      const decoded = deobfuscateZoko(match[1]);
-      if (decoded?.src) return decoded;
-    } catch {
-      // try next track
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const res = await fetch(`${ZOKO_BASE}/stream/mal/${malId}/${epNum}/${track}`, {
+          headers: {
+            "User-Agent":
+              "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+          },
+          next: { revalidate: 300 },
+          signal: AbortSignal.timeout(7000),
+        });
+        if (!res.ok) {
+          if (res.status >= 500 || res.status === 429) {
+            await new Promise((r) => setTimeout(r, 200 * (attempt + 1)));
+            continue;
+          }
+          break;
+        }
+        const html = await res.text();
+        const match = html.match(/window\.__P="([^"]+)"/);
+        if (!match?.[1]) break;
+        const decoded = deobfuscateZoko(match[1]);
+        const primary = decoded?.src || decoded?.backup_src;
+        if (decoded && primary) {
+          return { ...decoded, src: primary };
+        }
+        break;
+      } catch {
+        if (attempt === 0) {
+          await new Promise((r) => setTimeout(r, 200));
+        }
+      }
     }
   }
   return null;
@@ -1094,6 +1113,10 @@ async function getZokoEpisodeStream(
   if (!payload?.src) return null;
 
   const proxiedStream = `/api/proxy?url=${encodeURIComponent(payload.src)}&ref=${encodeURIComponent(`${ZOKO_BASE}/`)}`;
+  const backupStreamUrl =
+    payload.backup_src && payload.backup_src !== payload.src
+      ? `/api/proxy?url=${encodeURIComponent(payload.backup_src)}&ref=${encodeURIComponent(`${ZOKO_BASE}/`)}`
+      : undefined;
   const subtitles: SubtitleTrack[] = Array.isArray(payload.subtitles)
     ? payload.subtitles
         .filter((s) => typeof s?.src === "string" && s.src.startsWith("http"))
@@ -1153,6 +1176,7 @@ async function getZokoEpisodeStream(
       image: optimizeThumbUrl(payload.poster || cover),
       origin,
       streamUrl: proxiedStream,
+      backupStreamUrl,
       subtitles,
       skipData,
     },
@@ -1335,72 +1359,170 @@ export async function getAnimeBySlug(slug: string): Promise<{
   });
 }
 
+function toApStreamUrl(raw?: string): string {
+  if (!raw) return "";
+  return raw.startsWith("http")
+    ? raw
+    : `${AP_STREAM_BASE}/m3u8?url=${encodeURIComponent(raw)}`;
+}
+
+async function resolveZokoFallbackForAp(
+  uid: string,
+  origin: string,
+  opts?: {
+    slug?: string;
+    epNumber?: string;
+    anilistId?: number;
+  }
+): Promise<EpisodeStreamPayload | null> {
+  try {
+    let anilistId = opts?.anilistId;
+    if (!anilistId && opts?.slug?.startsWith("id-")) {
+      const parsed = Number(opts.slug.slice(3));
+      if (Number.isFinite(parsed) && parsed > 0) anilistId = parsed;
+    }
+    if (!anilistId) {
+      const mappings = await fetchAnimeMappings(origin);
+      if (mappings?.anilist) anilistId = mappings.anilist;
+    }
+    if (!anilistId) return null;
+
+    let epNum = opts?.epNumber ? parseInt(opts.epNumber, 10) : NaN;
+    if (!Number.isFinite(epNum) || epNum <= 0) {
+      const eps = await fetchEpisodeList(origin);
+      const found = eps.find((e) => e.uid === uid);
+      if (found) {
+        epNum = parseInt(found.number, 10);
+      }
+    }
+    if (!Number.isFinite(epNum) || epNum <= 0) return null;
+
+    const media = await getAniListById(anilistId);
+    const malId = media?.idMal;
+    if (!malId) return null;
+
+    return getZokoEpisodeStream(
+      `zoko-${malId}-${epNum}`,
+      `zoko:${malId}:${anilistId}`
+    );
+  } catch {
+    return null;
+  }
+}
+
 export async function getEpisodeStream(
   uid: string,
-  origin: string
+  origin: string,
+  opts?: { slug?: string; epNumber?: string }
 ): Promise<EpisodeStreamPayload | null> {
-  return cachedFetch(`ep:${origin}:${uid}`, 5 * 60 * 1000, async () => {
-    if (origin.startsWith("zoko:")) {
-      return getZokoEpisodeStream(uid, origin);
-    }
-
-    const res = await fetch(
-      `${AP_BASE}/ep/${encodeURIComponent(uid)}?origin=${encodeURIComponent(origin)}`,
-      {
-        headers: AP_HEADERS,
-        next: { revalidate: 300 },
-        signal: AbortSignal.timeout(7000),
+  return cachedFetch(
+    `ep:${origin}:${uid}:${opts?.slug || ""}:${opts?.epNumber || ""}`,
+    5 * 60 * 1000,
+    async () => {
+      if (origin.startsWith("zoko:")) {
+        return getZokoEpisodeStream(uid, origin);
       }
-    );
-    if (!res.ok) return null;
-    const json = await res.json();
-    const data = json?.data;
-    if (!data?.episode) return null;
 
-    const ep = data.episode;
-    const rawStreamLink: string | undefined = ep.streamLink || ep.directUrl;
-    const streamUrl = rawStreamLink
-      ? rawStreamLink.startsWith("http")
-        ? rawStreamLink
-        : `${AP_STREAM_BASE}/m3u8?url=${encodeURIComponent(rawStreamLink)}`
-      : "";
+      let data: {
+        episode?: {
+          _id: string;
+          uid: string;
+          number?: string | number;
+          title?: string;
+          image?: string;
+          origin: string;
+          streamLink?: string;
+          directUrl?: string;
+          subData?: SubtitleTrack[];
+          skipData?: EpisodeStreamPayload["episode"]["skipData"];
+        };
+        episodeList?: AnimeEpisode[];
+        animeData?: AnimeDetail;
+      } | null = null;
 
-    const subtitles: SubtitleTrack[] = Array.isArray(ep.subData)
-      ? ep.subData.filter(
-          (s: SubtitleTrack) =>
-            s?.type === "vtt" &&
-            typeof s?.src === "string" &&
-            s.src.startsWith("http")
-        )
-      : [];
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const res = await fetch(
+            `${AP_BASE}/ep/${encodeURIComponent(uid)}?origin=${encodeURIComponent(origin)}`,
+            {
+              headers: AP_HEADERS,
+              next: { revalidate: 300 },
+              signal: AbortSignal.timeout(9000),
+            }
+          );
+          if (res.ok) {
+            const json = await res.json();
+            if (json?.data?.episode) {
+              data = json.data;
+              break;
+            }
+          }
+          if (res.status < 500 && res.status !== 429) break;
+        } catch {
+          // retry on transient network/timeout error
+        }
+        if (attempt === 0) {
+          await new Promise((r) => setTimeout(r, 200));
+        }
+      }
 
-    const englishTitle =
-      data.animeData?.alternativeTitle?.english ||
-      data.animeData?.title ||
-      "Anime";
+      const ep = data?.episode;
+      const primaryRaw = ep?.streamLink || ep?.directUrl;
+      const streamUrl = toApStreamUrl(primaryRaw);
 
-    const rawList: AnimeEpisode[] = Array.isArray(data.episodeList)
-      ? data.episodeList
-      : [];
-    const episodeList = dedupeAndSortEpisodes(rawList);
+      if (!ep || !streamUrl) {
+        return resolveZokoFallbackForAp(uid, origin, {
+          slug: opts?.slug,
+          epNumber:
+            ep?.number !== undefined ? String(ep.number) : opts?.epNumber,
+          anilistId: data?.animeData?.mappings?.anilist,
+        });
+      }
 
-    return {
-      episode: {
-        _id: ep._id,
-        uid: ep.uid,
-        number: String(ep.number ?? ""),
-        title: ep.title,
-        image: optimizeThumbUrl(ep.image),
-        origin: ep.origin,
-        streamUrl,
-        subtitles,
-        skipData: ep.skipData ?? undefined,
-      },
-      episodeList,
-      animeData: {
-        ...data.animeData,
-        title: englishTitle,
-      },
-    };
-  });
+      const secondaryRaw =
+        ep.streamLink && ep.directUrl && ep.streamLink !== ep.directUrl
+          ? ep.directUrl
+          : undefined;
+      const backupStreamUrl = toApStreamUrl(secondaryRaw) || undefined;
+
+      const subtitles: SubtitleTrack[] = Array.isArray(ep.subData)
+        ? ep.subData.filter(
+            (s: SubtitleTrack) =>
+              s?.type === "vtt" &&
+              typeof s?.src === "string" &&
+              s.src.startsWith("http")
+          )
+        : [];
+
+      const englishTitle =
+        data?.animeData?.alternativeTitle?.english ||
+        data?.animeData?.title ||
+        "Anime";
+
+      const rawList: AnimeEpisode[] = Array.isArray(data?.episodeList)
+        ? data.episodeList
+        : [];
+      const episodeList = dedupeAndSortEpisodes(rawList);
+
+      return {
+        episode: {
+          _id: ep._id,
+          uid: ep.uid,
+          number: String(ep.number ?? ""),
+          title: ep.title,
+          image: optimizeThumbUrl(ep.image),
+          origin: ep.origin,
+          streamUrl,
+          backupStreamUrl,
+          subtitles,
+          skipData: ep.skipData ?? undefined,
+        },
+        episodeList,
+        animeData: {
+          ...(data?.animeData as AnimeDetail),
+          title: englishTitle,
+        },
+      };
+    }
+  );
 }

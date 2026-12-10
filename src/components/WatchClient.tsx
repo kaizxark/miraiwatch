@@ -6,7 +6,7 @@ import { ChevronLeft, ChevronRight, ListVideo, Search } from "lucide-react";
 import HlsPlayer from "@/components/HlsPlayer";
 import SeasonSelector from "@/components/SeasonSelector";
 import type { EpisodeStreamPayload, SeasonNode } from "@/lib/anime-api";
-import type { HistoryItem } from "@/components/ContinueWatching";
+import { recordWatchHistory, type HistoryItem } from "@/lib/supabase/history";
 
 interface WatchClientProps {
   data: EpisodeStreamPayload;
@@ -61,8 +61,12 @@ export default function WatchClient({ data, slug }: WatchClientProps) {
     setSwitchError(null);
 
     try {
+      const targetEp = episodeList.find((e) => e.uid === uid);
+      const params = new URLSearchParams({ origin: episode.origin });
+      if (effectiveSlug) params.set("slug", effectiveSlug);
+      if (targetEp?.number) params.set("ep", targetEp.number);
       const response = await fetch(
-        `/api/watch/${encodeURIComponent(uid)}?origin=${encodeURIComponent(episode.origin)}`,
+        `/api/watch/${encodeURIComponent(uid)}?${params.toString()}`,
         { cache: "no-store", signal: controller.signal }
       );
       if (!response.ok) {
@@ -88,31 +92,21 @@ export default function WatchClient({ data, slug }: WatchClientProps) {
         setIsSwitchingEpisode(false);
       }
     }
-  }, [episode.uid, episode.origin, effectiveSlug, isSwitchingEpisode]);
+  }, [episode.uid, episode.origin, episodeList, effectiveSlug, isSwitchingEpisode]);
 
   useEffect(() => () => switchControllerRef.current?.abort(), []);
 
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem("kunai_history");
-      const list: HistoryItem[] = raw ? JSON.parse(raw) : [];
-      const filtered = list.filter((item) => item.origin !== episode.origin);
-      const entry: HistoryItem = {
-        slug: effectiveSlug,
-        origin: episode.origin,
-        uid: episode.uid,
-        episodeNumber: episode.number,
-        animeTitle: animeData?.title || "Anime",
-        poster: animeData?.posterImage?.large || episode.image,
-        updatedAt: Date.now(),
-      };
-      localStorage.setItem(
-        "kunai_history",
-        JSON.stringify([entry, ...filtered].slice(0, 12))
-      );
-    } catch {
-      // ignore storage errors
-    }
+    const entry: HistoryItem = {
+      slug: effectiveSlug,
+      origin: episode.origin,
+      uid: episode.uid,
+      episodeNumber: episode.number,
+      animeTitle: animeData?.title || "Anime",
+      poster: animeData?.posterImage?.large || episode.image,
+      updatedAt: Date.now(),
+    };
+    recordWatchHistory(entry).catch(() => {});
 
     try {
       if (effectiveSlug.startsWith("id-")) {
@@ -156,6 +150,7 @@ export default function WatchClient({ data, slug }: WatchClientProps) {
           <HlsPlayer
             key={episode.uid}
             streamUrl={episode.streamUrl}
+            backupStreamUrl={episode.backupStreamUrl}
             subtitles={episode.subtitles}
             poster={episode.image}
             skipData={episode.skipData}

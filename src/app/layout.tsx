@@ -5,7 +5,8 @@ import "./globals.css";
 import Navbar from "@/components/Navbar";
 import NavigationProgress from "@/components/NavigationProgress";
 import MiraiLogo from "@/components/MiraiLogo";
-import InstallPrompt from "@/components/InstallPrompt";
+import { AuthProvider } from "@/components/AuthProvider";
+import BottomPillNav from "@/components/BottomPillNav";
 
 const urbanist = Urbanist({
   variable: "--font-urbanist",
@@ -65,43 +66,36 @@ export default function RootLayout({
       style={{ colorScheme: "dark", backgroundColor: "#07090f" }}
     >
       <body className="min-h-full flex flex-col bg-[#07090f] text-[#f8fafc] selection:bg-[#38bdf8]/30 selection:text-[#f8fafc]">
-        <Suspense fallback={null}>
-          <NavigationProgress />
-        </Suspense>
-        <Navbar />
-        <main className="flex-1 w-full">{children}</main>
-        <footer className="mt-14 border-t border-[#1f2a40] bg-[#07090f] w-full">
-          <div className="flex w-full flex-col items-center justify-between gap-4 px-4 py-7 text-xs text-[#94a3b8] sm:flex-row sm:px-6 lg:px-10 xl:px-14">
-            <div className="flex flex-wrap items-center justify-center gap-2.5">
-              <MiraiLogo className="h-6 w-6 shrink-0" />
-              <span className="font-serif-brand text-base font-semibold tracking-tight">
-                <span className="text-[#f8fafc]">Mirai</span>
-                <span className="italic text-[#38bdf8]">Watch</span>
-              </span>
-              <span className="text-[#1f2a40]">|</span>
+        <AuthProvider>
+          <Suspense fallback={null}>
+            <NavigationProgress />
+          </Suspense>
+          <Navbar />
+          <main className="flex-1 w-full">{children}</main>
+          <footer className="mt-14 border-t border-[#1f2a40] bg-[#07090f] w-full pb-20 sm:pb-24">
+            <div className="flex w-full flex-col items-center justify-between gap-4 px-4 py-7 text-xs text-[#94a3b8] sm:flex-row sm:px-6 lg:px-10 xl:px-14">
+              <div className="flex flex-wrap items-center justify-center gap-2.5">
+                <MiraiLogo className="h-6 w-6 shrink-0" />
+                <span className="font-serif-brand text-base font-semibold tracking-tight">
+                  <span className="text-[#f8fafc]">Mirai</span>
+                  <span className="italic text-[#38bdf8]">Watch</span>
+                </span>
+              </div>
               <a
-                href="https://github.com/kaizxark/miraiwatch/releases/latest/download/MiraiWatch.apk"
+                href="https://shaik0.netlify.app"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="mw-interactive rounded-full border border-[#1f2a40] bg-[#0d121d] px-2.5 py-1 text-[11px] font-semibold text-[#38bdf8] transition hover:border-[#38bdf8]/60 hover:bg-[#141b2b]"
+                className="mw-interactive inline-flex items-center gap-1 font-medium text-[#94a3b8] transition hover:text-[#38bdf8]"
               >
-                Download Android APK
+                Built with <span aria-label="love">❤️</span> by{" "}
+                <span className="font-semibold text-[#f8fafc] underline decoration-[#38bdf8]/50 underline-offset-4 hover:text-[#38bdf8]">
+                  Ehtesham
+                </span>
               </a>
-              <InstallPrompt />
             </div>
-            <a
-              href="https://shaik0.netlify.app"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mw-interactive inline-flex items-center gap-1 font-medium text-[#94a3b8] transition hover:text-[#38bdf8]"
-            >
-              Built with <span aria-label="love">❤️</span> by{" "}
-              <span className="font-semibold text-[#f8fafc] underline decoration-[#38bdf8]/50 underline-offset-4 hover:text-[#38bdf8]">
-                Ehtesham
-              </span>
-            </a>
-          </div>
-        </footer>
+          </footer>
+          <BottomPillNav />
+        </AuthProvider>
       </body>
     </html>
   );

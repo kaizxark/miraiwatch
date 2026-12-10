@@ -20,7 +20,9 @@ export default async function WatchPage({
     notFound();
   }
 
-  const data = await getEpisodeStream(decodeURIComponent(uid), origin);
+  const data = await getEpisodeStream(decodeURIComponent(uid), origin, {
+    slug,
+  });
   if (!data) {
     notFound();
   }

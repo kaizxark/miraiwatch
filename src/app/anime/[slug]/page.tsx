@@ -11,6 +11,7 @@ import WatchResumeButton from "@/components/WatchResumeButton";
 import AsyncAnimeEpisodes from "@/components/AsyncAnimeEpisodes";
 import SeasonSelector from "@/components/SeasonSelector";
 import ExpandableDescription from "@/components/ExpandableDescription";
+import WatchlistButton from "@/components/WatchlistButton";
 
 export const revalidate = 1800;
 
@@ -115,6 +116,18 @@ export default async function AnimeDetailPage({
                   className="max-w-4xl text-left text-xs leading-relaxed text-[#f8fafc]/85 sm:text-sm"
                 />
               )}
+
+              <div className="pt-1 flex justify-center sm:justify-start">
+                <WatchlistButton
+                  animeId={`id-${media.id}`}
+                  slug={decoded}
+                  title={title}
+                  poster={poster}
+                  score={score}
+                  format={media.format}
+                  episodes={media.episodes}
+                />
+              </div>
             </div>
           </div>
         </section>
@@ -224,16 +237,24 @@ export default async function AnimeDetailPage({
               />
             )}
 
-            {firstEp && (
-              <div className="pt-1 flex justify-center sm:justify-start">
+            <div className="pt-1 flex flex-wrap items-center justify-center sm:justify-start gap-2.5">
+              {firstEp && (
                 <WatchResumeButton
                   animeId={anime._id}
                   animeSlug={anime.link}
                   firstEpUid={firstEp.uid}
                   firstEpNumber={firstEp.number}
                 />
-              </div>
-            )}
+              )}
+              <WatchlistButton
+                animeId={anime._id}
+                slug={decoded}
+                title={englishTitle}
+                poster={poster}
+                format={anime.type}
+                episodes={episodes.length}
+              />
+            </div>
           </div>
         </div>
       </section>

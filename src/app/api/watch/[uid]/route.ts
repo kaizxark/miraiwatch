@@ -7,6 +7,8 @@ export async function GET(
 ) {
   const { uid } = await context.params;
   const origin = req.nextUrl.searchParams.get("origin") || "";
+  const slug = req.nextUrl.searchParams.get("slug") || undefined;
+  const ep = req.nextUrl.searchParams.get("ep") || undefined;
   if (!uid || uid.length > 300 || !origin || origin.length > 120) {
     return NextResponse.json(
       { error: "Invalid episode parameters" },
@@ -14,7 +16,7 @@ export async function GET(
     );
   }
   try {
-    const data = await getEpisodeStream(uid, origin);
+    const data = await getEpisodeStream(uid, origin, { slug, epNumber: ep });
     if (!data) {
       return NextResponse.json({ error: "Episode not found" }, { status: 404 });
     }

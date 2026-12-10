@@ -5,6 +5,7 @@ import HeroCarousel from "@/components/HeroCarousel";
 import HomeCardRow from "@/components/HomeCardRow";
 import ContinueWatching from "@/components/ContinueWatching";
 import DeferredHomeRows from "@/components/DeferredHomeRows";
+import PersonalizedForYou from "@/components/PersonalizedForYou";
 
 export const revalidate = 1800;
 
@@ -45,6 +46,8 @@ export default async function HomePage() {
         </div>
 
         <ContinueWatching />
+
+        <PersonalizedForYou />
 
         <HomeCardRow
           title="New drops"

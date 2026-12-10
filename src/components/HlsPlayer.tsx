@@ -13,6 +13,7 @@ import type { SubtitleTrack, SkipSegment } from "@/lib/anime-api";
 
 interface HlsPlayerProps {
   streamUrl: string;
+  backupStreamUrl?: string;
   subtitles?: SubtitleTrack[];
   poster?: string;
   skipData?: {
@@ -27,6 +28,7 @@ interface HlsPlayerProps {
 
 export default function HlsPlayer({
   streamUrl,
+  backupStreamUrl,
   subtitles = [],
   poster,
   skipData,
@@ -41,6 +43,7 @@ export default function HlsPlayer({
   const [activeSub, setActiveSub] = useState<string>("English");
   const [buffering, setBuffering] = useState<boolean>(true);
   const [useProxyFallback, setUseProxyFallback] = useState<boolean>(false);
+  const [useBackupStream, setUseBackupStream] = useState<boolean>(false);
   const [reloadKey, setReloadKey] = useState<number>(0);
   const [skipPrompt, setSkipPrompt] = useState<{
     label: string;
@@ -48,15 +51,17 @@ export default function HlsPlayer({
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const isAlreadyProxied = streamUrl.startsWith("/api/proxy");
+  const activeSource =
+    useBackupStream && backupStreamUrl ? backupStreamUrl : streamUrl;
+  const isAlreadyProxied = activeSource.startsWith("/api/proxy");
   const isDirectCors =
-    streamUrl.startsWith("https://stream.animeparadise.moe/") &&
+    activeSource.startsWith("https://stream.animeparadise.moe/") &&
     !useProxyFallback;
 
-  const playbackUrl = streamUrl
+  const playbackUrl = activeSource
     ? isAlreadyProxied || isDirectCors
-      ? streamUrl
-      : `/api/proxy?url=${encodeURIComponent(streamUrl)}`
+      ? activeSource
+      : `/api/proxy?url=${encodeURIComponent(activeSource)}`
     : "";
 
   useEffect(() => {
@@ -81,6 +86,9 @@ export default function HlsPlayer({
         maxBufferLength: 30,
         maxMaxBufferLength: 60,
         startFragPrefetch: true,
+        manifestLoadingMaxRetry: 3,
+        levelLoadingMaxRetry: 3,
+        fragLoadingMaxRetry: 4,
       });
       hlsRef.current = hls;
       hls.loadSource(playbackUrl);
@@ -99,13 +107,16 @@ export default function HlsPlayer({
         if (data.fatal) {
           if (isDirectCors && !useProxyFallback) {
             setUseProxyFallback(true);
-          } else if (recoveryAttemptsRef.current < 1) {
+          } else if (recoveryAttemptsRef.current < 3) {
             recoveryAttemptsRef.current += 1;
             if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
               hls.recoverMediaError();
             } else {
               hls.startLoad();
             }
+          } else if (backupStreamUrl && !useBackupStream) {
+            setUseProxyFallback(false);
+            setUseBackupStream(true);
           } else {
             setBuffering(false);
             setError("Stream playback error. Tap Retry or try another episode.");
@@ -125,7 +136,7 @@ export default function HlsPlayer({
       setBuffering(false);
       setError("HLS playback is not supported in this browser.");
     }
-  }, [playbackUrl, isDirectCors, useProxyFallback, reloadKey]);
+  }, [playbackUrl, isDirectCors, useProxyFallback, backupStreamUrl, useBackupStream, reloadKey]);
 
   useEffect(() => {
     const video = videoRef.current;

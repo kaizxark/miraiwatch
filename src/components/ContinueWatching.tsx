@@ -3,31 +3,25 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Play } from "lucide-react";
+import { useAuth } from "@/components/AuthProvider";
+import { fetchWatchHistory, type HistoryItem } from "@/lib/supabase/history";
 
-export interface HistoryItem {
-  slug: string;
-  origin: string;
-  uid: string;
-  episodeNumber: string;
-  animeTitle: string;
-  poster?: string;
-  updatedAt: number;
-}
+export type { HistoryItem };
 
 export default function ContinueWatching() {
+  const { user, loading } = useAuth();
   const [items, setItems] = useState<HistoryItem[]>([]);
 
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem("kunai_history");
-      if (raw) {
-        const parsed: HistoryItem[] = JSON.parse(raw);
-        setItems(parsed.slice(0, 6));
-      }
-    } catch {
-      // ignore storage errors
-    }
-  }, []);
+    if (loading) return;
+    let cancelled = false;
+    fetchWatchHistory(6).then((list) => {
+      if (!cancelled) setItems(list);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [user, loading]);
 
   if (items.length === 0) return null;
 

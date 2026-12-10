@@ -4,7 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Play, Search } from "lucide-react";
 import type { AnimeEpisode } from "@/lib/anime-api";
-import type { HistoryItem } from "@/components/ContinueWatching";
+import { fetchWatchHistory } from "@/lib/supabase/history";
+import { useAuth } from "@/components/AuthProvider";
 
 const CHUNK_SIZE = 50;
 
@@ -17,21 +18,23 @@ export default function EpisodeGridClient({
   animeId: string;
   animeSlug: string;
 }) {
+  const { user, loading } = useAuth();
   const [rangeIdx, setRangeIdx] = useState(0);
   const [epFilter, setEpFilter] = useState("");
   const [watchedUid, setWatchedUid] = useState<string | null>(null);
 
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem("kunai_history");
-      if (!raw) return;
-      const list: HistoryItem[] = JSON.parse(raw);
+    if (loading) return;
+    let cancelled = false;
+    fetchWatchHistory(24).then((list) => {
+      if (cancelled) return;
       const match = list.find((h) => h.origin === animeId);
       if (match) setWatchedUid(match.uid);
-    } catch {
-      // ignore storage errors
-    }
-  }, [animeId]);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [animeId, user, loading]);
 
   const ranges = useMemo(() => {
     if (episodes.length <= CHUNK_SIZE) return [];

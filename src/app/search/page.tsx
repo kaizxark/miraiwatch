@@ -7,6 +7,7 @@ import {
   cleanEnglishTitle,
 } from "@/lib/anime-api";
 import AnimeCard from "@/components/AnimeCard";
+import SearchBarClient from "@/components/SearchBarClient";
 
 export const dynamic = "force-dynamic";
 
@@ -37,6 +38,7 @@ export default async function SearchPage({
     const genreResults = await getAnimeByGenre(activeGenre);
     return (
       <div className="mw-page-enter w-full space-y-6 px-4 py-6 sm:px-6 sm:py-8 lg:px-10 xl:px-14">
+        <SearchBarClient />
         <div className="flex items-center gap-2.5">
           <Sparkles className="h-5 w-5 text-[#38bdf8]" />
           <h1 className="text-xl font-semibold tracking-tight text-[#f8fafc]">
@@ -98,6 +100,8 @@ export default async function SearchPage({
 
   return (
     <div className="mw-page-enter w-full space-y-6 px-4 py-6 sm:px-6 sm:py-8 lg:px-10 xl:px-14">
+      <SearchBarClient initialQuery={query} autoFocus={!query} />
+
       <div className="flex items-center gap-2.5">
         <Search className="h-5 w-5 text-[#38bdf8]" />
         <h1 className="text-lg sm:text-xl font-semibold tracking-tight text-[#f8fafc]">
