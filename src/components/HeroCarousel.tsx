@@ -17,6 +17,7 @@ function cleanDesc(text: string | null) {
 
 export default function HeroCarousel({ slides }: { slides: AniListMedia[] }) {
   const [idx, setIdx] = useState(0);
+  const [descriptionExpanded, setDescriptionExpanded] = useState(false);
   const touchStartX = useRef<number | null>(null);
 
   useEffect(() => {
@@ -27,12 +28,18 @@ export default function HeroCarousel({ slides }: { slides: AniListMedia[] }) {
     return () => clearInterval(timer);
   }, [slides.length]);
 
+  useEffect(() => {
+    setDescriptionExpanded(false);
+  }, [idx]);
+
   if (slides.length === 0) return null;
   const current = slides[idx];
   const title = (current.title.english || current.title.romaji || "").trim();
   const score = current.averageScore ? (current.averageScore / 10).toFixed(1) : null;
   const desktopArt = current.bannerImage || current.coverImage.extraLarge;
   const mobileArt = current.coverImage.extraLarge || current.coverImage.large;
+  const description = cleanDesc(current.description);
+  const hasLongDescription = description.length > 220;
   const metaParts = [
     current.seasonYear,
     current.format || "Anime",
@@ -103,9 +110,21 @@ export default function HeroCarousel({ slides }: { slides: AniListMedia[] }) {
               {metaParts.join(" · ")}
             </p>
 
-            <p className="line-clamp-2 text-xs sm:text-sm leading-relaxed text-[#f8fafc]/80">
-              {cleanDesc(current.description)}
-            </p>
+            <div className="hero-description-slot text-xs sm:text-sm leading-relaxed text-[#f8fafc]/80">
+              <p className={descriptionExpanded ? "hero-description is-expanded" : "hero-description"}>
+                {description || "No description available for this title."}
+              </p>
+              {hasLongDescription && (
+                <button
+                  type="button"
+                  onClick={() => setDescriptionExpanded((expanded) => !expanded)}
+                  aria-expanded={descriptionExpanded}
+                  className="hero-description-toggle"
+                >
+                  {descriptionExpanded ? "Show less" : "Read more"}
+                </button>
+              )}
+            </div>
 
             <div className="flex items-center gap-2.5 sm:gap-3 pt-1">
               <Link

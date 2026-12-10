@@ -103,6 +103,51 @@ body {
   );
 }
 
+.hero-description-slot {
+  height: 4.9rem;
+  max-width: 42rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
+}
+
+.hero-description {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.hero-description.is-expanded {
+  display: block;
+  max-height: 3.7rem;
+  overflow-y: auto;
+  padding-right: 0.25rem;
+}
+
+.hero-description-toggle {
+  margin-top: 0.2rem;
+  color: #7dd3fc;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.hero-description-toggle:hover {
+  color: #bae6fd;
+}
+
+@media (min-width: 640px) {
+  .hero-description-slot {
+    height: 5.35rem;
+  }
+
+  .hero-description.is-expanded {
+    max-height: 4.1rem;
+  }
+}
+
 @media (min-width: 768px) {
   .hero-shade {
     background:

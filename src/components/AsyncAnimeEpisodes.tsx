@@ -34,7 +34,7 @@ export default function AsyncAnimeEpisodes({
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const cacheKey = `mw_eps_v2_${anilistSlug}`;
+    const cacheKey = `mw_eps_v3_${anilistSlug}`;
     try {
       const cached = sessionStorage.getItem(cacheKey);
       if (cached) {

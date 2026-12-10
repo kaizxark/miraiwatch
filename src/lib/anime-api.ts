@@ -55,6 +55,10 @@ export interface AnimeSearchResult {
     medium?: string;
     original?: string;
   };
+  mappings?: {
+    anilist?: number;
+    myanimelist?: number;
+  };
 }
 
 export interface AnimeDetail {
@@ -78,6 +82,10 @@ export interface AnimeDetail {
     english?: string;
     native?: string;
     romaji?: string;
+  };
+  mappings?: {
+    anilist?: number;
+    myanimelist?: number;
   };
 }
 
@@ -863,6 +871,36 @@ async function fetchAnimeMappings(
   }
 }
 
+async function fetchDirectTitleCandidate(slug: string): Promise<AnimeSearchResult | null> {
+  try {
+    const res = await fetch(`${AP_BASE}/anime/${encodeURIComponent(slug)}`, {
+      headers: AP_HEADERS,
+      next: { revalidate: 1800 },
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) return null;
+    const data = (await res.json())?.data;
+    if (!data?._id || !data?.title || !data?.link) return null;
+    return data as AnimeSearchResult;
+  } catch {
+    return null;
+  }
+}
+
+async function fetchDirectTitleCandidates(titles: string[]): Promise<AnimeSearchResult[]> {
+  const slugs = Array.from(
+    new Set(
+      titles
+        .map(normalizeTitle)
+        .filter(Boolean)
+        .map((title) => title.replace(/\s+/g, "-"))
+    )
+  );
+  return (await Promise.all(slugs.map(fetchDirectTitleCandidate))).filter(
+    (candidate): candidate is AnimeSearchResult => Boolean(candidate)
+  );
+}
+
 async function fetchEpisodeList(slug: string): Promise<AnimeEpisode[]> {
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
@@ -905,7 +943,7 @@ export async function getEpisodesByTitles(
   );
   if (cleaned.length === 0) return null;
 
-  const cacheKey = `fast_eps_v2:${meta?.anilistId || 0}:${cleaned.join("|").toLowerCase()}`;
+  const cacheKey = `fast_eps_v3:${meta?.anilistId || 0}:${cleaned.join("|").toLowerCase()}`;
   return cachedFetch(cacheKey, 10 * 60 * 1000, async () => {
     const searchBatches = await Promise.all(cleaned.map((q) => searchAnime(q)));
     const dedupMap = new Map<string, AnimeSearchResult>();
@@ -918,7 +956,6 @@ export async function getEpisodesByTitles(
     }
 
     const allCandidates = Array.from(dedupMap.values());
-    if (allCandidates.length === 0) return null;
 
     const targets = cleaned.map((t) => normalizeTitle(t)).filter(Boolean);
     const scored = allCandidates
@@ -934,7 +971,20 @@ export async function getEpisodesByTitles(
       .filter((x) => x.score > 0)
       .sort((a, b) => b.score - a.score);
 
-    if (scored.length === 0) return null;
+    if (scored.length === 0) {
+      scored.push(
+        ...(await fetchDirectTitleCandidates(cleaned)).map((cand) => ({
+          cand,
+          score: scoreCandidate(cand, {
+            targets,
+            year: meta?.year,
+            expectedEpisodes: meta?.expectedEpisodes,
+            format: meta?.format,
+          }),
+        }))
+      );
+      scored.sort((a, b) => b.score - a.score);
+    }
 
     let match: AnimeSearchResult | null = null;
 
@@ -965,8 +1015,26 @@ export async function getEpisodesByTitles(
           match = best.cand;
         }
       }
-    } else if (scored[0].score >= 90) {
+    } else if (scored[0]?.score >= 90) {
       match = scored[0].cand;
+    }
+
+    // Some older titles exist under an exact provider slug but are omitted
+    // from the provider's fuzzy search index. Retry those slugs before giving up.
+    if (!match) {
+      const directCandidates = await fetchDirectTitleCandidates(cleaned);
+      const directMatch = directCandidates.find((candidate) => {
+        const mappingMatches = candidate.mappings?.anilist === meta?.anilistId;
+        const yearCompatible =
+          !meta?.year ||
+          !candidate.animeSeason?.year ||
+          Math.abs(candidate.animeSeason.year - meta.year) <= 1;
+        return (
+          mappingMatches ||
+          (hasExactTitleMatch(candidate, targets) && yearCompatible)
+        );
+      });
+      if (directMatch) match = directMatch;
     }
 
     if (!match?._id) return null;
