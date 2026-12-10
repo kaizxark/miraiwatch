@@ -198,12 +198,6 @@ export default function BottomPillNav() {
             >
               {item.label}
             </span>
-            {item.active && (
-              <span
-                aria-hidden="true"
-                className="absolute bottom-[3px] left-1/2 h-[2px] w-4 -translate-x-1/2 rounded-full bg-[#38bdf8] shadow-[0_0_8px_rgba(56,189,248,0.9)]"
-              />
-            )}
           </Link>
         ))}
       </nav>

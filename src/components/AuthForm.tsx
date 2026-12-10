@@ -126,8 +126,9 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
 
   const handleGoogleSignIn = async () => {
     setError(null);
+    const { url, anonKey, isConfigured: ready } = getSupabaseConfig();
     const supabase = createClient();
-    if (!supabase) {
+    if (!supabase || !ready) {
       setError(
         "Supabase is not configured yet. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY to .env.local."
       );
@@ -135,15 +136,45 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
     }
 
     setOauthLoading(true);
-    const { error: oauthError } = await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: {
-        redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextPath)}`,
-      },
-    });
+    try {
+      const settingsRes = await fetch(`${url}/auth/v1/settings`, {
+        headers: { apikey: anonKey },
+      });
+      if (settingsRes.ok) {
+        const settings = (await settingsRes.json()) as {
+          external?: Record<string, boolean>;
+        };
+        if (settings.external && settings.external.google === false) {
+          setError(
+            "Google sign-in is not enabled on this Supabase project yet. Please add your Google OAuth Client ID and Secret in Supabase Dashboard → Authentication → Providers → Google, or sign in with email above."
+          );
+          setOauthLoading(false);
+          return;
+        }
+      }
 
-    if (oauthError) {
-      setError(oauthError.message);
+      const { data, error: oauthError } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextPath)}`,
+          queryParams: {
+            access_type: "offline",
+            prompt: "select_account",
+          },
+        },
+      });
+
+      if (oauthError) {
+        setError(oauthError.message);
+        setOauthLoading(false);
+        return;
+      }
+
+      if (data?.url) {
+        window.location.assign(data.url);
+      }
+    } catch {
+      setError("Could not start Google sign-in. Please try again.");
       setOauthLoading(false);
     }
   };
