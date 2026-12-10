@@ -1166,7 +1166,6 @@ async function getZokoEpisodeStream(
       genres: media?.genres,
     },
   };
->>>>>>> 7cd2849 (Add ZokoAnime multi-provider fallback and custom Referer HLS proxy)
 }
 
 export async function getEpisodesByTitles(
