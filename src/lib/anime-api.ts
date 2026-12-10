@@ -11,6 +11,8 @@ export interface SeasonNode {
 
 export interface AniListMedia {
   id: number;
+  idMal?: number | null;
+  nextAiringEpisode?: { episode: number } | null;
   title: {
     romaji: string;
     english: string | null;
@@ -538,7 +540,7 @@ function extractSeasonsAndRelated(raw: RawRelationNode & {
 }
 
 export async function getAniListById(id: number): Promise<AniListMedia | null> {
-  return cachedFetch(`al_id_v3:${id}`, 30 * 60 * 1000, async () => {
+  return cachedFetch(`al_id_v4:${id}`, 30 * 60 * 1000, async () => {
     const relFields = `
       id
       type
@@ -553,12 +555,14 @@ export async function getAniListById(id: number): Promise<AniListMedia | null> {
       query ($id: Int) {
         Media(id: $id, type: ANIME) {
           id
+          idMal
           type
           title { romaji english }
           coverImage { extraLarge large }
           bannerImage
           description(asHtml: false)
           episodes
+          nextAiringEpisode { episode }
           averageScore
           genres
           seasonYear
@@ -925,6 +929,246 @@ async function fetchEpisodeList(slug: string): Promise<AnimeEpisode[]> {
   return [];
 }
 
+const ZOKO_BASE = "https://zokoanime.video";
+const ZOKO_OBF_KEY = "otaku-embed-v1";
+
+interface ZokoChapter {
+  title?: string;
+  start?: number;
+  end?: number;
+}
+
+interface ZokoPlayerPayload {
+  src?: string;
+  backup_src?: string;
+  poster?: string;
+  subtitles?: { lang?: string; label?: string; src?: string }[];
+  chapters?: ZokoChapter[];
+}
+
+function deobfuscateZoko(blob: string): ZokoPlayerPayload | null {
+  try {
+    const raw = Buffer.from(blob, "base64").toString("latin1");
+    let out = "";
+    for (let i = 0; i < raw.length; i++) {
+      out += String.fromCharCode(
+        raw.charCodeAt(i) ^ ZOKO_OBF_KEY.charCodeAt(i % ZOKO_OBF_KEY.length)
+      );
+    }
+    return JSON.parse(decodeURIComponent(escape(out))) as ZokoPlayerPayload;
+  } catch {
+    return null;
+  }
+}
+
+async function fetchZokoPlayerPayload(
+  malId: number,
+  epNum: number
+): Promise<ZokoPlayerPayload | null> {
+  for (const track of ["sub", "dub"] as const) {
+    try {
+      const res = await fetch(`${ZOKO_BASE}/stream/mal/${malId}/${epNum}/${track}`, {
+        headers: {
+          "User-Agent":
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+        },
+        next: { revalidate: 300 },
+        signal: AbortSignal.timeout(6500),
+      });
+      if (!res.ok) continue;
+      const html = await res.text();
+      const match = html.match(/window\.__P="([^"]+)"/);
+      if (!match?.[1]) continue;
+      const decoded = deobfuscateZoko(match[1]);
+      if (decoded?.src) return decoded;
+    } catch {
+      // try next track
+    }
+  }
+  return null;
+}
+
+async function fetchJikanEpisodeTitles(
+  malId: number
+): Promise<Map<number, string>> {
+  const map = new Map<number, string>();
+  try {
+    const res = await fetch(
+      `https://api.jikan.moe/v4/anime/${malId}/episodes?page=1`,
+      {
+        next: { revalidate: 3600 },
+        signal: AbortSignal.timeout(2200),
+      }
+    );
+    if (!res.ok) return map;
+    const json = await res.json();
+    const list = Array.isArray(json?.data) ? json.data : [];
+    for (const item of list) {
+      const n = Number(item?.mal_id);
+      const t = typeof item?.title === "string" ? item.title.trim() : "";
+      if (Number.isFinite(n) && n > 0 && t) {
+        map.set(n, t);
+      }
+    }
+  } catch {
+    // non-fatal fallback
+  }
+  return map;
+}
+
+function buildZokoEpisodeList(
+  malId: number,
+  anilistId: number,
+  totalEps: number,
+  coverImage?: string,
+  titles?: Map<number, string>
+): AnimeEpisode[] {
+  const origin = `zoko:${malId}:${anilistId}`;
+  const thumb = optimizeThumbUrl(coverImage);
+  const episodes: AnimeEpisode[] = [];
+  for (let i = 1; i <= totalEps; i++) {
+    const uid = `zoko-${malId}-${i}`;
+    episodes.push({
+      _id: uid,
+      uid,
+      number: String(i),
+      title: titles?.get(i) || `Episode ${i}`,
+      image: thumb,
+      origin,
+    });
+  }
+  return episodes;
+}
+
+async function getZokoEpisodesByAniListId(
+  anilistId: number,
+  expectedEpisodes?: number
+): Promise<{ origin: string; slug: string; episodes: AnimeEpisode[] } | null> {
+  return cachedFetch(`zoko_eps:${anilistId}`, 10 * 60 * 1000, async () => {
+    const media = await getAniListById(anilistId);
+    const malId = media?.idMal;
+    if (!malId) return null;
+
+    let totalEps = media.nextAiringEpisode?.episode
+      ? Math.max(0, media.nextAiringEpisode.episode - 1)
+      : media.episodes || expectedEpisodes || 0;
+    if (totalEps <= 0 && media.format === "MOVIE") totalEps = 1;
+    if (totalEps <= 0) return null;
+
+    const [probe, titles] = await Promise.all([
+      fetchZokoPlayerPayload(malId, 1),
+      fetchJikanEpisodeTitles(malId),
+    ]);
+    if (!probe?.src) return null;
+
+    const episodes = buildZokoEpisodeList(
+      malId,
+      anilistId,
+      totalEps,
+      media.coverImage?.large || media.coverImage?.extraLarge,
+      titles
+    );
+    return {
+      origin: `zoko:${malId}:${anilistId}`,
+      slug: `al-${anilistId}`,
+      episodes,
+    };
+  });
+}
+
+async function getZokoEpisodeStream(
+  uid: string,
+  origin: string
+): Promise<EpisodeStreamPayload | null> {
+  const parts = origin.split(":");
+  const malId = Number(parts[1]);
+  const anilistId = Number(parts[2]);
+  const epNum = Math.max(1, Number(uid.split("-").pop()) || 1);
+  if (!Number.isFinite(malId) || !Number.isFinite(anilistId)) return null;
+
+  const [payload, media, titles] = await Promise.all([
+    fetchZokoPlayerPayload(malId, epNum),
+    getAniListById(anilistId),
+    fetchJikanEpisodeTitles(malId),
+  ]);
+  if (!payload?.src) return null;
+
+  const proxiedStream = `/api/proxy?url=${encodeURIComponent(payload.src)}&ref=${encodeURIComponent(`${ZOKO_BASE}/`)}`;
+  const subtitles: SubtitleTrack[] = Array.isArray(payload.subtitles)
+    ? payload.subtitles
+        .filter((s) => typeof s?.src === "string" && s.src.startsWith("http"))
+        .map((s) => ({
+          src: `/api/proxy?url=${encodeURIComponent(s.src!)}&ref=${encodeURIComponent(`${ZOKO_BASE}/`)}`,
+          label: s.label || s.lang || "Subtitles",
+          type: "vtt",
+        }))
+    : [];
+
+  let skipData: EpisodeStreamPayload["episode"]["skipData"] | undefined;
+  if (Array.isArray(payload.chapters) && payload.chapters.length > 0) {
+    const op = payload.chapters.find((c) =>
+      /op|opening|intro/i.test(c.title || "")
+    );
+    const ed = payload.chapters.find((c) =>
+      /ed|ending|outro/i.test(c.title || "")
+    );
+    if (
+      (op && typeof op.start === "number" && typeof op.end === "number") ||
+      (ed && typeof ed.start === "number" && typeof ed.end === "number")
+    ) {
+      skipData = {
+        op:
+          op && typeof op.start === "number" && typeof op.end === "number"
+            ? { startTime: op.start, endTime: op.end }
+            : undefined,
+        ed:
+          ed && typeof ed.start === "number" && typeof ed.end === "number"
+            ? { startTime: ed.start, endTime: ed.end }
+            : undefined,
+      };
+    }
+  }
+
+  let totalEps = media?.nextAiringEpisode?.episode
+    ? Math.max(0, media.nextAiringEpisode.episode - 1)
+    : media?.episodes || epNum;
+  if (totalEps < epNum) totalEps = epNum;
+
+  const cover = media?.coverImage?.extraLarge || media?.coverImage?.large;
+  const episodeList = buildZokoEpisodeList(
+    malId,
+    anilistId,
+    totalEps,
+    cover,
+    titles
+  );
+  const englishTitle = media ? cleanEnglishTitle(media.title) : "Anime";
+
+  return {
+    episode: {
+      _id: uid,
+      uid,
+      number: String(epNum),
+      title: titles.get(epNum) || `Episode ${epNum}`,
+      image: optimizeThumbUrl(payload.poster || cover),
+      origin,
+      streamUrl: proxiedStream,
+      subtitles,
+      skipData,
+    },
+    episodeList,
+    animeData: {
+      _id: `al-${anilistId}`,
+      title: englishTitle,
+      link: `al-${anilistId}`,
+      posterImage: { large: cover, medium: media?.coverImage?.large },
+      synopsys: cleanSynopsis(media?.description),
+      genres: media?.genres,
+    },
+  };
+>>>>>>> 7cd2849 (Add ZokoAnime multi-provider fallback and custom Referer HLS proxy)
+}
+
 export async function getEpisodesByTitles(
   titles: string[],
   meta?: {
@@ -956,7 +1200,6 @@ export async function getEpisodesByTitles(
     }
 
     const allCandidates = Array.from(dedupMap.values());
-
     const targets = cleaned.map((t) => normalizeTitle(t)).filter(Boolean);
     const scored = allCandidates
       .map((cand) => ({
@@ -989,34 +1232,36 @@ export async function getEpisodesByTitles(
     let match: AnimeSearchResult | null = null;
 
     // Verify exact AniList ID via mappings on the strongest candidates in parallel.
-    if (meta?.anilistId) {
-      const topCandidates = scored.slice(0, 8);
-      const mappingsList = await Promise.all(
-        topCandidates.map((x) => fetchAnimeMappings(x.cand.link))
-      );
-      const exactIdx = mappingsList.findIndex(
-        (m) => m?.anilist === meta.anilistId
-      );
-      if (exactIdx !== -1) {
-        match = topCandidates[exactIdx].cand;
-      } else {
-        const best = scored[0];
-        const yearCompatible =
-          !meta.year ||
-          !best.cand.animeSeason?.year ||
-          Math.abs(best.cand.animeSeason.year - meta.year) <= 1;
-        // Providers sometimes omit mappings. Keep a strong exact-title match
-        // instead of showing an empty episode list, but reject loose matches.
-        if (
-          hasExactTitleMatch(best.cand, targets) &&
-          yearCompatible &&
-          best.score >= 110
-        ) {
-          match = best.cand;
+    if (scored.length > 0) {
+      if (meta?.anilistId) {
+        const topCandidates = scored.slice(0, 8);
+        const mappingsList = await Promise.all(
+          topCandidates.map((x) => fetchAnimeMappings(x.cand.link))
+        );
+        const exactIdx = mappingsList.findIndex(
+          (m) => m?.anilist === meta.anilistId
+        );
+        if (exactIdx !== -1) {
+          match = topCandidates[exactIdx].cand;
+        } else {
+          const best = scored[0];
+          const yearCompatible =
+            !meta.year ||
+            !best.cand.animeSeason?.year ||
+            Math.abs(best.cand.animeSeason.year - meta.year) <= 1;
+          // Providers sometimes omit mappings. Keep a strong exact-title match
+          // instead of showing an empty episode list, but reject loose matches.
+          if (
+            hasExactTitleMatch(best.cand, targets) &&
+            yearCompatible &&
+            best.score >= 110
+          ) {
+            match = best.cand;
+          }
         }
+      } else if (scored[0].score >= 90) {
+        match = scored[0].cand;
       }
-    } else if (scored[0]?.score >= 90) {
-      match = scored[0].cand;
     }
 
     // Some older titles exist under an exact provider slug but are omitted
@@ -1037,15 +1282,24 @@ export async function getEpisodesByTitles(
       if (directMatch) match = directMatch;
     }
 
-    if (!match?._id) return null;
+    if (match?._id) {
+      const episodes = dedupeAndSortEpisodes(await fetchEpisodeList(match._id));
+      if (episodes.length > 0) {
+        return {
+          origin: match._id,
+          slug: match.link,
+          episodes,
+        };
+      }
+    }
 
-    const episodes = dedupeAndSortEpisodes(await fetchEpisodeList(match._id));
-
-    return {
-      origin: match._id,
-      slug: match.link,
-      episodes,
-    };
+    if (meta?.anilistId) {
+      return getZokoEpisodesByAniListId(
+        meta.anilistId,
+        meta.expectedEpisodes ?? undefined
+      );
+    }
+    return null;
   });
 }
 
@@ -1087,6 +1341,10 @@ export async function getEpisodeStream(
   origin: string
 ): Promise<EpisodeStreamPayload | null> {
   return cachedFetch(`ep:${origin}:${uid}`, 5 * 60 * 1000, async () => {
+    if (origin.startsWith("zoko:")) {
+      return getZokoEpisodeStream(uid, origin);
+    }
+
     const res = await fetch(
       `${AP_BASE}/ep/${encodeURIComponent(uid)}?origin=${encodeURIComponent(origin)}`,
       {

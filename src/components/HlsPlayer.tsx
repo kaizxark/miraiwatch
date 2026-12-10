@@ -48,12 +48,13 @@ export default function HlsPlayer({
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const isAlreadyProxied = streamUrl.startsWith("/api/proxy");
   const isDirectCors =
     streamUrl.startsWith("https://stream.animeparadise.moe/") &&
     !useProxyFallback;
 
   const playbackUrl = streamUrl
-    ? isDirectCors
+    ? isAlreadyProxied || isDirectCors
       ? streamUrl
       : `/api/proxy?url=${encodeURIComponent(streamUrl)}`
     : "";
@@ -233,7 +234,11 @@ export default function HlsPlayer({
               key={`${sub.label}-${i}`}
               kind="subtitles"
               label={sub.label}
-              src={`/api/proxy?url=${encodeURIComponent(sub.src)}`}
+              src={
+                sub.src.startsWith("/api/proxy")
+                  ? sub.src
+                  : `/api/proxy?url=${encodeURIComponent(sub.src)}`
+              }
               default={sub.label === "English"}
             />
           ))}
