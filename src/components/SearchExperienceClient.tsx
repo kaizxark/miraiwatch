@@ -222,7 +222,9 @@ export default function SearchExperienceClient({
         }
 
         if (requestIdRef.current !== reqId) return;
-        clientCache.set(cacheKey, items);
+        if (items.length > 0) {
+          clientCache.set(cacheKey, items);
+        }
         setResults(items);
       } catch (err) {
         if ((err as Error).name === "AbortError") return;

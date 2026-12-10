@@ -165,7 +165,8 @@ async function cachedFetch<T>(
   const p = (async () => {
     try {
       const value = await loader();
-      if (value !== null && value !== undefined) {
+      const isEmptyArray = Array.isArray(value) && value.length === 0;
+      if (value !== null && value !== undefined && !isEmptyArray) {
         if (memCache.size > 500) {
           const oldest = memCache.keys().next().value;
           if (oldest) memCache.delete(oldest);
