@@ -26,12 +26,12 @@ export default async function HomePage() {
   const heroSlides = trending.filter((m) => Boolean(m.bannerImage)).slice(0, 5);
 
   return (
-    <div className="w-full space-y-8 sm:space-y-10 pb-8">
+    <div className="mw-home-page-enter w-full space-y-8 sm:space-y-10 pb-8">
       <HeroCarousel
         slides={heroSlides.length > 0 ? heroSlides : trending.slice(0, 5)}
       />
 
-      <div className="w-full space-y-9 sm:space-y-11 px-4 sm:px-6 lg:px-10 xl:px-14">
+      <div className="mw-home-stagger w-full space-y-9 sm:space-y-11 px-4 sm:px-6 lg:px-10 xl:px-14">
         <div className="no-scrollbar -mx-4 flex items-center gap-2 overflow-x-auto px-4 scroll-pl-4 pb-1 sm:-mx-6 sm:px-6 sm:scroll-pl-6 lg:-mx-10 lg:px-10 lg:scroll-pl-10 xl:-mx-14 xl:px-14 xl:scroll-pl-14">
           {QUICK_GENRES.map((genre) => (
             <Link

@@ -347,6 +347,29 @@ body {
   animation: mw-page-enter 340ms var(--mw-ease-out) both;
 }
 
+.mw-home-page-enter {
+  animation: mw-home-page-enter 300ms var(--mw-ease-out) both;
+}
+
+.mw-home-stagger > :nth-child(1) { animation: mw-home-section-enter 280ms var(--mw-ease-out) 25ms both; }
+.mw-home-stagger > :nth-child(2) { animation: mw-home-section-enter 280ms var(--mw-ease-out) 60ms both; }
+.mw-home-stagger > :nth-child(3) { animation: mw-home-section-enter 280ms var(--mw-ease-out) 95ms both; }
+.mw-home-stagger > :nth-child(4) { animation: mw-home-section-enter 280ms var(--mw-ease-out) 130ms both; }
+.mw-home-stagger > :nth-child(5) { animation: mw-home-section-enter 280ms var(--mw-ease-out) 165ms both; }
+
+.mw-home-reveal-grid > .mw-home-reveal-item {
+  animation: mw-home-card-enter 280ms var(--mw-ease-out) both;
+}
+
+.mw-home-reveal-grid > .mw-home-reveal-item:nth-child(1) { animation-delay: 12ms; }
+.mw-home-reveal-grid > .mw-home-reveal-item:nth-child(2) { animation-delay: 24ms; }
+.mw-home-reveal-grid > .mw-home-reveal-item:nth-child(3) { animation-delay: 36ms; }
+.mw-home-reveal-grid > .mw-home-reveal-item:nth-child(4) { animation-delay: 48ms; }
+.mw-home-reveal-grid > .mw-home-reveal-item:nth-child(5) { animation-delay: 60ms; }
+.mw-home-reveal-grid > .mw-home-reveal-item:nth-child(6) { animation-delay: 72ms; }
+.mw-home-reveal-grid > .mw-home-reveal-item:nth-child(7) { animation-delay: 84ms; }
+.mw-home-reveal-grid > .mw-home-reveal-item:nth-child(8) { animation-delay: 96ms; }
+
 .mw-reveal-grid > .mw-reveal-item {
   animation: mw-soft-enter 340ms var(--mw-ease-out) both;
 }
@@ -373,6 +396,21 @@ body {
 
 @keyframes mw-page-enter {
   from { opacity: 0.9; transform: translate3d(0, 6px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes mw-home-page-enter {
+  from { opacity: 0.92; transform: translate3d(0, 4px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes mw-home-section-enter {
+  from { opacity: 0.96; transform: translate3d(0, 3px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes mw-home-card-enter {
+  from { opacity: 0.9; transform: translate3d(0, 4px, 0); }
   to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
