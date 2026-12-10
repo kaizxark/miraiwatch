@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight, ListVideo, Search } from "lucide-react";
 import HlsPlayer from "@/components/HlsPlayer";
 import SeasonSelector from "@/components/SeasonSelector";
@@ -15,14 +14,17 @@ interface WatchClientProps {
 }
 
 export default function WatchClient({ data, slug }: WatchClientProps) {
-  const { episode, episodeList, animeData } = data;
+  const [currentData, setCurrentData] = useState(data);
+  const { episode, episodeList, animeData } = currentData;
   const [autoNext, setAutoNext] = useState(true);
   const [epSearch, setEpSearch] = useState("");
+  const [isSwitchingEpisode, setIsSwitchingEpisode] = useState(false);
+  const [switchError, setSwitchError] = useState<string | null>(null);
   const [seasonData, setSeasonData] = useState<{
     currentId: number;
     seasons: SeasonNode[];
   } | null>(null);
-  const router = useRouter();
+  const switchControllerRef = useRef<AbortController | null>(null);
 
   const rawIdx = episodeList.findIndex((e) => e.uid === episode.uid);
   const currentIdx =
@@ -48,6 +50,47 @@ export default function WatchClient({ data, slug }: WatchClientProps) {
         (ep.title && ep.title.toLowerCase().includes(q))
     );
   }, [episodeList, epSearch]);
+
+  const switchEpisode = useCallback(async (uid: string) => {
+    if (uid === episode.uid || isSwitchingEpisode) return;
+
+    switchControllerRef.current?.abort();
+    const controller = new AbortController();
+    switchControllerRef.current = controller;
+    setIsSwitchingEpisode(true);
+    setSwitchError(null);
+
+    try {
+      const response = await fetch(
+        `/api/watch/${encodeURIComponent(uid)}?origin=${encodeURIComponent(episode.origin)}`,
+        { cache: "no-store", signal: controller.signal }
+      );
+      if (!response.ok) {
+        throw new Error("This episode could not be loaded.");
+      }
+
+      const nextData = (await response.json()) as EpisodeStreamPayload;
+      if (!nextData?.episode?.streamUrl) {
+        throw new Error("This episode has no playable stream.");
+      }
+      if (controller.signal.aborted) return;
+
+      setCurrentData(nextData);
+      const nextHref = `/watch/${encodeURIComponent(uid)}?origin=${encodeURIComponent(episode.origin)}&slug=${encodeURIComponent(effectiveSlug)}`;
+      window.history.replaceState(null, "", nextHref);
+    } catch (error) {
+      if ((error as { name?: string })?.name !== "AbortError") {
+        setSwitchError("Could not load that episode. Your current stream is still available.");
+      }
+    } finally {
+      if (switchControllerRef.current === controller) {
+        switchControllerRef.current = null;
+        setIsSwitchingEpisode(false);
+      }
+    }
+  }, [episode.uid, episode.origin, effectiveSlug, isSwitchingEpisode]);
+
+  useEffect(() => () => switchControllerRef.current?.abort(), []);
 
   useEffect(() => {
     try {
@@ -89,24 +132,20 @@ export default function WatchClient({ data, slug }: WatchClientProps) {
     }
   }, [episode, animeData, effectiveSlug]);
 
-  // Background prefetch next episode stream & route so Next Ep opens instantly
+  // Warm the next stream payload without navigating away from the watch page.
   useEffect(() => {
     if (!nextEp) return;
-    const nextHref = `/watch/${encodeURIComponent(nextEp.uid)}?origin=${encodeURIComponent(episode.origin)}&slug=${encodeURIComponent(effectiveSlug)}`;
-    router.prefetch(nextHref);
     const timer = setTimeout(() => {
       fetch(
         `/api/watch/${encodeURIComponent(nextEp.uid)}?origin=${encodeURIComponent(episode.origin)}`
       ).catch(() => {});
     }, 2500);
     return () => clearTimeout(timer);
-  }, [nextEp, episode.origin, effectiveSlug, router]);
+  }, [nextEp, episode.origin]);
 
   const handleEnded = () => {
     if (autoNext && nextEp) {
-      router.push(
-        `/watch/${encodeURIComponent(nextEp.uid)}?origin=${encodeURIComponent(episode.origin)}&slug=${encodeURIComponent(effectiveSlug)}`
-      );
+      void switchEpisode(nextEp.uid);
     }
   };
 
@@ -121,7 +160,14 @@ export default function WatchClient({ data, slug }: WatchClientProps) {
             poster={episode.image}
             skipData={episode.skipData}
             onEnded={handleEnded}
+            isSwitching={isSwitchingEpisode}
           />
+
+          {switchError && (
+            <p role="alert" className="text-xs text-rose-300">
+              {switchError}
+            </p>
+          )}
 
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-2xl border border-[#1f2a40] bg-[#0d121d] p-4">
             <div className="min-w-0">
@@ -158,23 +204,27 @@ export default function WatchClient({ data, slug }: WatchClientProps) {
               </button>
 
               {prevEp && (
-                <Link
-                  href={`/watch/${encodeURIComponent(prevEp.uid)}?origin=${encodeURIComponent(episode.origin)}&slug=${encodeURIComponent(effectiveSlug)}`}
-                  className="inline-flex items-center gap-1 rounded-full border border-[#1f2a40] bg-[#141b2b] px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs font-semibold text-[#f8fafc] transition hover:border-[#38bdf8]/60"
+                <button
+                  type="button"
+                  onClick={() => void switchEpisode(prevEp.uid)}
+                  disabled={isSwitchingEpisode}
+                  className="inline-flex items-center gap-1 rounded-full border border-[#1f2a40] bg-[#141b2b] px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs font-semibold text-[#f8fafc] transition hover:border-[#38bdf8]/60 disabled:cursor-wait disabled:opacity-50"
                 >
                   <ChevronLeft className="h-4 w-4" />
                   Prev
-                </Link>
+                </button>
               )}
 
               {nextEp && (
-                <Link
-                  href={`/watch/${encodeURIComponent(nextEp.uid)}?origin=${encodeURIComponent(episode.origin)}&slug=${encodeURIComponent(effectiveSlug)}`}
-                  className="inline-flex items-center gap-1 rounded-full bg-[#38bdf8] px-3.5 py-1.5 sm:px-4 sm:py-2 text-xs font-bold text-[#050811] transition hover:opacity-90"
+                <button
+                  type="button"
+                  onClick={() => void switchEpisode(nextEp.uid)}
+                  disabled={isSwitchingEpisode}
+                  className="inline-flex items-center gap-1 rounded-full bg-[#38bdf8] px-3.5 py-1.5 sm:px-4 sm:py-2 text-xs font-bold text-[#050811] transition hover:opacity-90 disabled:cursor-wait disabled:opacity-50"
                 >
                   Next
                   <ChevronRight className="h-4 w-4" />
-                </Link>
+                </button>
               )}
             </div>
           </div>
@@ -221,10 +271,13 @@ export default function WatchClient({ data, slug }: WatchClientProps) {
                   ep.uid === episode.uid ||
                   String(ep.number).trim() === String(episode.number).trim();
                 return (
-                  <Link
+                  <button
                     key={ep._id}
-                    href={`/watch/${encodeURIComponent(ep.uid)}?origin=${encodeURIComponent(episode.origin)}&slug=${encodeURIComponent(effectiveSlug)}`}
-                    className={`flex items-center gap-3 rounded-xl px-3 py-2 text-xs transition ${
+                    type="button"
+                    onClick={() => void switchEpisode(ep.uid)}
+                    disabled={isSwitchingEpisode}
+                    aria-pressed={isActive}
+                    className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-xs transition disabled:cursor-wait ${
                       isActive
                         ? "bg-[#38bdf8]/15 border border-[#38bdf8]/40 text-[#f8fafc]"
                         : "hover:bg-[#141b2b] text-[#94a3b8] hover:text-[#f8fafc]"
@@ -240,7 +293,7 @@ export default function WatchClient({ data, slug }: WatchClientProps) {
                     <span className="truncate">
                       {ep.title || `Episode ${ep.number}`}
                     </span>
-                  </Link>
+                  </button>
                 );
               })}
             </div>

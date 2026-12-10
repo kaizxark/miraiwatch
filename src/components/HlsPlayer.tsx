@@ -22,6 +22,7 @@ interface HlsPlayerProps {
     outro?: SkipSegment;
   };
   onEnded?: () => void;
+  isSwitching?: boolean;
 }
 
 export default function HlsPlayer({
@@ -30,6 +31,7 @@ export default function HlsPlayer({
   poster,
   skipData,
   onEnded,
+  isSwitching = false,
 }: HlsPlayerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const hlsRef = useRef<Hls | null>(null);
@@ -236,6 +238,15 @@ export default function HlsPlayer({
             />
           ))}
         </video>
+
+        {isSwitching && (
+          <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-black/60">
+            <div className="flex items-center gap-2 rounded-full border border-[#1f2a40] bg-[#07090f]/90 px-4 py-2 text-xs font-semibold text-[#f8fafc]">
+              <Loader2 className="h-4 w-4 animate-spin text-[#38bdf8]" />
+              <span>Loading episode...</span>
+            </div>
+          </div>
+        )}
 
         <button
           type="button"

@@ -51,5 +51,5 @@ export default async function WatchPage({
     );
   }
 
-  return <WatchClient data={data} slug={slug} />;
+  return <WatchClient key={data.episode.uid} data={data} slug={slug} />;
 }
