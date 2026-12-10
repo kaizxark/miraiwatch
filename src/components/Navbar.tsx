@@ -226,7 +226,7 @@ export default function Navbar() {
         </form>
 
         {open && (loading || results.length > 0 || query.trim().length >= 2) && (
-          <div className="fixed left-3 right-3 top-14 sm:absolute sm:left-0 sm:right-0 sm:top-full sm:mt-2 max-h-[70vh] sm:max-h-96 overflow-y-auto rounded-2xl border border-[#1f2a40] bg-[#0d121d]/95 p-1.5 shadow-2xl backdrop-blur-xl z-50">
+          <div className="mw-pop-in fixed left-3 right-3 top-14 sm:absolute sm:left-0 sm:right-0 sm:top-full sm:mt-2 max-h-[70vh] sm:max-h-96 overflow-y-auto rounded-2xl border border-[#1f2a40] bg-[#0d121d]/95 p-1.5 shadow-2xl backdrop-blur-xl z-50">
             {loading && results.length === 0 ? (
               <div className="space-y-1.5 p-1.5 animate-pulse">
                 {[0, 1, 2].map((i) => (
@@ -252,7 +252,7 @@ export default function Navbar() {
                     setOpen(false);
                     inputRef.current?.blur();
                   }}
-                  className="flex items-center gap-3 rounded-xl p-2 transition hover:bg-[#141b2b]"
+                  className="mw-interactive flex items-center gap-3 rounded-xl p-2 transition hover:bg-[#141b2b]"
                 >
                   {item.image ? (
                     <img
@@ -285,14 +285,14 @@ export default function Navbar() {
         <InstallPrompt />
         <Link
           href="/"
-          className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold text-[#94a3b8] transition hover:bg-[#141b2b] hover:text-[#f8fafc]"
+          className="mw-interactive inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold text-[#94a3b8] transition hover:bg-[#141b2b] hover:text-[#f8fafc]"
         >
           <Compass className="h-3.5 w-3.5 text-[#38bdf8]" />
           Discover
         </Link>
         <Link
           href="/search?genre=Action"
-          className="inline-flex items-center gap-1.5 rounded-full border border-[#1f2a40] bg-[#0d121d] px-3.5 py-2 text-xs font-semibold text-[#f8fafc] transition hover:border-[#38bdf8]/60"
+          className="mw-interactive inline-flex items-center gap-1.5 rounded-full border border-[#1f2a40] bg-[#0d121d] px-3.5 py-2 text-xs font-semibold text-[#f8fafc] transition hover:border-[#38bdf8]/60"
         >
           <Flame className="h-3.5 w-3.5 text-[#38bdf8]" />
           Browse

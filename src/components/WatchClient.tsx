@@ -150,7 +150,7 @@ export default function WatchClient({ data, slug }: WatchClientProps) {
   };
 
   return (
-    <div className="w-full px-3.5 py-4 sm:px-6 sm:py-6 lg:px-10 xl:px-14">
+    <div className="mw-page-enter w-full px-3.5 py-4 sm:px-6 sm:py-6 lg:px-10 xl:px-14">
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         <div className="space-y-4 lg:col-span-8 xl:col-span-9 min-w-0">
           <HlsPlayer
@@ -194,7 +194,7 @@ export default function WatchClient({ data, slug }: WatchClientProps) {
               <button
                 type="button"
                 onClick={() => setAutoNext((v) => !v)}
-                className={`rounded-full border px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs font-semibold transition ${
+                className={`mw-interactive rounded-full border px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs font-semibold transition ${
                   autoNext
                     ? "border-[#38bdf8]/50 bg-[#38bdf8]/15 text-[#38bdf8]"
                     : "border-[#1f2a40] bg-[#141b2b] text-[#94a3b8]"
@@ -208,7 +208,7 @@ export default function WatchClient({ data, slug }: WatchClientProps) {
                   type="button"
                   onClick={() => void switchEpisode(prevEp.uid)}
                   disabled={isSwitchingEpisode}
-                  className="inline-flex items-center gap-1 rounded-full border border-[#1f2a40] bg-[#141b2b] px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs font-semibold text-[#f8fafc] transition hover:border-[#38bdf8]/60 disabled:cursor-wait disabled:opacity-50"
+                  className="mw-interactive inline-flex items-center gap-1 rounded-full border border-[#1f2a40] bg-[#141b2b] px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs font-semibold text-[#f8fafc] transition hover:border-[#38bdf8]/60 disabled:cursor-wait disabled:opacity-50"
                 >
                   <ChevronLeft className="h-4 w-4" />
                   Prev
@@ -220,7 +220,7 @@ export default function WatchClient({ data, slug }: WatchClientProps) {
                   type="button"
                   onClick={() => void switchEpisode(nextEp.uid)}
                   disabled={isSwitchingEpisode}
-                  className="inline-flex items-center gap-1 rounded-full bg-[#38bdf8] px-3.5 py-1.5 sm:px-4 sm:py-2 text-xs font-bold text-[#050811] transition hover:opacity-90 disabled:cursor-wait disabled:opacity-50"
+                  className="mw-interactive inline-flex items-center gap-1 rounded-full bg-[#38bdf8] px-3.5 py-1.5 sm:px-4 sm:py-2 text-xs font-bold text-[#050811] transition hover:opacity-90 disabled:cursor-wait disabled:opacity-50"
                 >
                   Next
                   <ChevronRight className="h-4 w-4" />
@@ -265,7 +265,7 @@ export default function WatchClient({ data, slug }: WatchClientProps) {
               </div>
             )}
 
-            <div className="flex-1 overflow-y-auto p-2 space-y-1">
+            <div className="mw-reveal-grid flex-1 overflow-y-auto p-2 space-y-1">
               {filteredEpisodes.map((ep) => {
                 const isActive =
                   ep.uid === episode.uid ||
@@ -277,7 +277,7 @@ export default function WatchClient({ data, slug }: WatchClientProps) {
                     onClick={() => void switchEpisode(ep.uid)}
                     disabled={isSwitchingEpisode}
                     aria-pressed={isActive}
-                    className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-xs transition disabled:cursor-wait ${
+                    className={`mw-reveal-item mw-interactive flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-xs transition disabled:cursor-wait ${
                       isActive
                         ? "bg-[#38bdf8]/15 border border-[#38bdf8]/40 text-[#f8fafc]"
                         : "hover:bg-[#141b2b] text-[#94a3b8] hover:text-[#f8fafc]"

@@ -106,14 +106,14 @@ export default function EpisodeGridClient({
           No episodes match &ldquo;{epFilter}&rdquo;.
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+        <div className="mw-reveal-grid grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
           {visible.map((ep) => {
             const isWatched = ep.uid === watchedUid;
             return (
               <Link
                 key={ep._id}
                 href={`/watch/${encodeURIComponent(ep.uid)}?origin=${encodeURIComponent(animeId)}&slug=${encodeURIComponent(animeSlug)}`}
-                className={`group flex items-center gap-3 overflow-hidden rounded-xl border p-2.5 transition active:scale-[0.99] ${
+                className={`mw-reveal-item mw-interactive group flex items-center gap-3 overflow-hidden rounded-xl border p-2.5 transition active:scale-[0.99] ${
                   isWatched
                     ? "border-[#38bdf8]/60 bg-[#141b2b]"
                     : "border-[#1f2a40] bg-[#0d121d] hover:border-[#38bdf8]/60 hover:bg-[#141b2b]"
@@ -125,11 +125,11 @@ export default function EpisodeGridClient({
                       src={ep.image}
                       alt={`Episode ${ep.number}`}
                       loading="lazy"
-                      className="h-full w-full object-cover transition group-hover:scale-105"
+                      className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
                     />
                   ) : null}
-                  <div className="absolute inset-0 flex items-center justify-center bg-black/45 opacity-0 transition group-hover:opacity-100">
-                    <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#38bdf8] text-[#050811]">
+                  <div className="absolute inset-0 flex items-center justify-center bg-black/45 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
+                    <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#38bdf8] text-[#050811] transition-transform duration-300 group-hover:scale-110">
                       <Play className="h-3.5 w-3.5 fill-current ml-0.5" />
                     </div>
                   </div>

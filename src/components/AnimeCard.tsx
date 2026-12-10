@@ -22,7 +22,7 @@ export default function AnimeCard({
   return (
     <Link
       href={href}
-      className={`group relative flex flex-col w-full shrink-0 transition duration-200 hover:-translate-y-1 active:scale-[0.98] ${
+      className={`mw-card mw-reveal-item group relative flex flex-col w-full shrink-0 active:scale-[0.98] ${
         rank !== undefined ? "pl-5 sm:pl-6" : ""
       }`}
     >
@@ -35,14 +35,14 @@ export default function AnimeCard({
             {rank}
           </span>
         )}
-        <div className="relative aspect-[2/3] w-full overflow-hidden rounded-xl border border-[#1f2a40] bg-[#0d121d] transition duration-200 group-hover:border-[#38bdf8]/70 group-hover:shadow-[0_12px_32px_-8px_rgba(56,189,248,0.28)]">
+        <div className="relative aspect-[2/3] w-full overflow-hidden rounded-xl border border-[#1f2a40] bg-[#0d121d] transition-[border-color,box-shadow] duration-300 ease-out group-hover:border-[#38bdf8]/70 group-hover:shadow-[0_12px_32px_-8px_rgba(56,189,248,0.28)]">
           {image ? (
                     <Image
                       src={image}
                       alt={title}
                       fill
                       sizes="(max-width: 639px) 136px, (max-width: 1023px) 162px, 180px"
-                      className="h-full w-full object-cover object-center transition duration-300 group-hover:scale-105"
+                      className="h-full w-full object-cover object-center transition-transform duration-500 ease-out group-hover:scale-[1.055]"
                     />
           ) : (
             <div className="flex h-full w-full items-center justify-center text-xs text-[#94a3b8]/50">
@@ -50,8 +50,8 @@ export default function AnimeCard({
             </div>
           )}
           <div className="absolute inset-0 bg-gradient-to-t from-[#07090f]/90 via-transparent to-transparent opacity-70" />
-          <div className="absolute inset-0 flex items-center justify-center bg-black/45 opacity-0 transition duration-200 group-hover:opacity-100">
-            <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#38bdf8] text-[#050811] shadow-lg">
+          <div className="absolute inset-0 flex items-center justify-center bg-black/45 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
+            <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#38bdf8] text-[#050811] shadow-lg transition-transform duration-300 group-hover:scale-110">
               <Play className="h-5 w-5 fill-current ml-0.5" />
             </div>
           </div>

@@ -83,7 +83,7 @@ export default function RootLayout({
                 href="https://github.com/kaizxark/miraiwatch/releases/latest/download/MiraiWatch.apk"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="rounded-full border border-[#1f2a40] bg-[#0d121d] px-2.5 py-1 text-[11px] font-semibold text-[#38bdf8] transition hover:border-[#38bdf8]/60 hover:bg-[#141b2b]"
+                className="mw-interactive rounded-full border border-[#1f2a40] bg-[#0d121d] px-2.5 py-1 text-[11px] font-semibold text-[#38bdf8] transition hover:border-[#38bdf8]/60 hover:bg-[#141b2b]"
               >
                 Download Android APK
               </a>
@@ -93,7 +93,7 @@ export default function RootLayout({
               href="https://shaik0.netlify.app"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 font-medium text-[#94a3b8] transition hover:text-[#38bdf8]"
+              className="mw-interactive inline-flex items-center gap-1 font-medium text-[#94a3b8] transition hover:text-[#38bdf8]"
             >
               Built with <span aria-label="love">❤️</span> by{" "}
               <span className="font-semibold text-[#f8fafc] underline decoration-[#38bdf8]/50 underline-offset-4 hover:text-[#38bdf8]">

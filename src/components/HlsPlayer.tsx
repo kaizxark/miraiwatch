@@ -214,7 +214,7 @@ export default function HlsPlayer({
 
   return (
     <div className="space-y-3">
-      <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-[#1f2a40] bg-black shadow-2xl">
+        <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-[#1f2a40] bg-black shadow-2xl">
         <video
           ref={videoRef}
           controls
@@ -240,7 +240,7 @@ export default function HlsPlayer({
         </video>
 
         {isSwitching && (
-          <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-black/60">
+          <div className="mw-player-feedback pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-black/60">
             <div className="flex items-center gap-2 rounded-full border border-[#1f2a40] bg-[#07090f]/90 px-4 py-2 text-xs font-semibold text-[#f8fafc]">
               <Loader2 className="h-4 w-4 animate-spin text-[#38bdf8]" />
               <span>Loading episode...</span>
@@ -253,14 +253,14 @@ export default function HlsPlayer({
           onClick={handleRefreshStream}
           aria-label="Refresh stream"
           title="Refresh stream"
-          className="absolute right-3 top-3 z-20 inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/65 px-3 py-2 text-xs font-semibold text-white shadow-lg backdrop-blur transition hover:border-[#38bdf8]/70 hover:bg-black/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38bdf8]"
+          className="mw-interactive absolute right-3 top-3 z-20 inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/65 px-3 py-2 text-xs font-semibold text-white shadow-lg backdrop-blur transition hover:border-[#38bdf8]/70 hover:bg-black/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38bdf8]"
         >
           <RotateCcw className="h-3.5 w-3.5" />
           <span>Refresh stream</span>
         </button>
 
         {buffering && !error && (
-          <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/40 backdrop-blur-[2px]">
+          <div className="mw-player-feedback pointer-events-none absolute inset-0 flex items-center justify-center bg-black/40 backdrop-blur-[2px]">
             <div className="flex items-center gap-2.5 rounded-full border border-[#1f2a40] bg-[#07090f]/85 px-4 py-2 text-xs font-semibold text-[#f8fafc] shadow-xl">
               <Loader2 className="h-4 w-4 animate-spin text-[#38bdf8]" />
               <span>Loading stream...</span>
@@ -272,7 +272,7 @@ export default function HlsPlayer({
           <button
             type="button"
             onClick={handleSkip}
-            className="absolute bottom-16 right-4 flex items-center gap-1.5 rounded-full border border-[#38bdf8]/50 bg-[#07090f]/90 px-4 py-2 text-xs font-bold text-[#f8fafc] shadow-lg backdrop-blur transition hover:bg-[#38bdf8] hover:text-[#050811]"
+            className="mw-interactive mw-pop-in absolute bottom-16 right-4 flex items-center gap-1.5 rounded-full border border-[#38bdf8]/50 bg-[#07090f]/90 px-4 py-2 text-xs font-bold text-[#f8fafc] shadow-lg backdrop-blur transition hover:bg-[#38bdf8] hover:text-[#050811]"
           >
             <FastForward className="h-3.5 w-3.5" />
             {skipPrompt.label}
@@ -280,7 +280,7 @@ export default function HlsPlayer({
         )}
 
         {error && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/85 p-6 text-center text-sm text-[#f8fafc]">
+          <div className="mw-player-feedback absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/85 p-6 text-center text-sm text-[#f8fafc]">
             <p className="text-[#94a3b8]">{error}</p>
             <button
               type="button"
@@ -289,7 +289,7 @@ export default function HlsPlayer({
                 setBuffering(true);
                 setReloadKey((k) => k + 1);
               }}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#38bdf8] px-4 py-2 text-xs font-bold text-[#050811] transition hover:opacity-90"
+              className="mw-interactive inline-flex items-center gap-1.5 rounded-full bg-[#38bdf8] px-4 py-2 text-xs font-bold text-[#050811] transition hover:opacity-90"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               Retry Stream

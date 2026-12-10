@@ -36,7 +36,7 @@ export default async function SearchPage({
   if (activeGenre) {
     const genreResults = await getAnimeByGenre(activeGenre);
     return (
-      <div className="w-full space-y-6 px-4 py-6 sm:px-6 sm:py-8 lg:px-10 xl:px-14">
+      <div className="mw-page-enter w-full space-y-6 px-4 py-6 sm:px-6 sm:py-8 lg:px-10 xl:px-14">
         <div className="flex items-center gap-2.5">
           <Sparkles className="h-5 w-5 text-[#38bdf8]" />
           <h1 className="text-xl font-semibold tracking-tight text-[#f8fafc]">
@@ -49,7 +49,7 @@ export default async function SearchPage({
             <Link
               key={g}
               href={`/search?genre=${encodeURIComponent(g)}`}
-              className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
+              className={`mw-interactive shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
                 g.toLowerCase() === activeGenre.toLowerCase()
                   ? "border-[#38bdf8] bg-[#38bdf8] text-[#050811]"
                   : "border-[#1f2a40] bg-[#0d121d] text-[#94a3b8] hover:text-[#f8fafc]"
@@ -60,7 +60,7 @@ export default async function SearchPage({
           ))}
         </div>
 
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8">
+        <div className="mw-reveal-grid grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8">
           {genreResults.map((item) => {
             const displayTitle = cleanEnglishTitle(item.title);
             const score = item.averageScore
@@ -97,7 +97,7 @@ export default async function SearchPage({
   }
 
   return (
-    <div className="w-full space-y-6 px-4 py-6 sm:px-6 sm:py-8 lg:px-10 xl:px-14">
+    <div className="mw-page-enter w-full space-y-6 px-4 py-6 sm:px-6 sm:py-8 lg:px-10 xl:px-14">
       <div className="flex items-center gap-2.5">
         <Search className="h-5 w-5 text-[#38bdf8]" />
         <h1 className="text-lg sm:text-xl font-semibold tracking-tight text-[#f8fafc]">
@@ -110,7 +110,7 @@ export default async function SearchPage({
           <Link
             key={g}
             href={`/search?genre=${encodeURIComponent(g)}`}
-            className="shrink-0 rounded-full border border-[#1f2a40] bg-[#0d121d] px-3.5 py-1.5 text-xs font-semibold text-[#94a3b8] transition hover:border-[#38bdf8]/60 hover:text-[#f8fafc]"
+            className="mw-interactive shrink-0 rounded-full border border-[#1f2a40] bg-[#0d121d] px-3.5 py-1.5 text-xs font-semibold text-[#94a3b8] transition hover:border-[#38bdf8]/60 hover:text-[#f8fafc]"
           >
             {g}
           </Link>
@@ -124,7 +124,7 @@ export default async function SearchPage({
             : "Use the search bar above or pick a genre to browse."}
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8">
+        <div className="mw-reveal-grid grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8">
           {results.map((item) => {
             const displayTitle = cleanEnglishTitle(item.title);
             const score = item.averageScore

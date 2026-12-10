@@ -1,6 +1,6 @@
 export default function HomeLoading() {
   return (
-    <div className="space-y-8 sm:space-y-10 pb-8 animate-pulse">
+    <div className="mw-page-enter space-y-8 sm:space-y-10 pb-8 animate-pulse">
       <div className="hero-slide w-full bg-[#0d121d]" />
       <div className="w-full space-y-8 px-4 sm:px-6 lg:px-10 xl:px-14">
         <div className="flex gap-2 overflow-hidden">

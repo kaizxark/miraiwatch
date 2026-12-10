@@ -40,7 +40,7 @@ export default async function AnimeDetailPage({
     const score = media.averageScore ? (media.averageScore / 10).toFixed(1) : null;
 
     return (
-      <div className="w-full space-y-8 sm:space-y-10 px-4 py-6 sm:px-6 sm:py-8 lg:px-10 xl:px-14">
+      <div className="mw-page-enter mw-stagger w-full space-y-8 sm:space-y-10 px-4 py-6 sm:px-6 sm:py-8 lg:px-10 xl:px-14">
         <section className="relative overflow-hidden rounded-2xl border border-[#1f2a40] bg-[#0d121d] p-5 sm:p-8">
           {backdrop && (
             <img
@@ -155,7 +155,7 @@ export default async function AnimeDetailPage({
   const firstEp = episodes[0];
 
   return (
-    <div className="w-full space-y-8 sm:space-y-10 px-4 py-6 sm:px-6 sm:py-8 lg:px-10 xl:px-14">
+    <div className="mw-page-enter mw-stagger w-full space-y-8 sm:space-y-10 px-4 py-6 sm:px-6 sm:py-8 lg:px-10 xl:px-14">
       <section className="relative overflow-hidden rounded-2xl border border-[#1f2a40] bg-[#0d121d] p-5 sm:p-8">
         {poster && (
           <img

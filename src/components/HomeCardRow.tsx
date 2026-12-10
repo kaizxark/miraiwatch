@@ -35,7 +35,9 @@ export default function HomeCardRow({
     if (!scrollerRef.current) return;
     scrollerRef.current.scrollBy({
       left: dir * scrollerRef.current.clientWidth * 0.78,
-      behavior: "smooth",
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "auto"
+        : "smooth",
     });
   };
 
@@ -68,7 +70,7 @@ export default function HomeCardRow({
                   key={tab.id}
                   type="button"
                   onClick={() => setFilter(tab.id)}
-                  className={`rounded-full px-2.5 sm:px-3 py-1 text-[11px] sm:text-xs font-semibold transition ${
+                  className={`mw-interactive rounded-full px-2.5 sm:px-3 py-1 text-[11px] sm:text-xs font-semibold transition ${
                     filter === tab.id
                       ? "bg-[#38bdf8] text-[#050811]"
                       : "text-[#94a3b8] hover:text-[#f8fafc]"
@@ -85,7 +87,7 @@ export default function HomeCardRow({
               type="button"
               onClick={() => scroll(-1)}
               aria-label={`Scroll ${title} left`}
-              className="flex h-8 w-8 items-center justify-center rounded-full border border-[#1f2a40] bg-[#0d121d] text-[#f8fafc] transition hover:border-[#38bdf8]/60 hover:bg-[#141b2b]"
+              className="mw-interactive flex h-8 w-8 items-center justify-center rounded-full border border-[#1f2a40] bg-[#0d121d] text-[#f8fafc] transition hover:border-[#38bdf8]/60 hover:bg-[#141b2b]"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
@@ -93,7 +95,7 @@ export default function HomeCardRow({
               type="button"
               onClick={() => scroll(1)}
               aria-label={`Scroll ${title} right`}
-              className="flex h-8 w-8 items-center justify-center rounded-full border border-[#1f2a40] bg-[#0d121d] text-[#f8fafc] transition hover:border-[#38bdf8]/60 hover:bg-[#141b2b]"
+              className="mw-interactive flex h-8 w-8 items-center justify-center rounded-full border border-[#1f2a40] bg-[#0d121d] text-[#f8fafc] transition hover:border-[#38bdf8]/60 hover:bg-[#141b2b]"
             >
               <ChevronRight className="h-4 w-4" />
             </button>
@@ -103,7 +105,7 @@ export default function HomeCardRow({
 
       <div
         ref={scrollerRef}
-        className="no-scrollbar -mx-4 flex snap-x snap-proximity gap-3.5 overflow-x-auto px-4 scroll-pl-4 pb-2 scroll-smooth sm:-mx-6 sm:px-6 sm:scroll-pl-6 lg:-mx-10 lg:px-10 lg:scroll-pl-10 xl:-mx-14 xl:px-14 xl:scroll-pl-14"
+        className="mw-reveal-grid no-scrollbar -mx-4 flex snap-x snap-proximity gap-3.5 overflow-x-auto px-4 scroll-pl-4 pb-2 scroll-smooth sm:-mx-6 sm:px-6 sm:scroll-pl-6 lg:-mx-10 lg:px-10 lg:scroll-pl-10 xl:-mx-14 xl:px-14 xl:scroll-pl-14"
       >
         {filtered.map((item, idx) => {
           const displayTitle = (item.title.english || item.title.romaji || "").trim();
@@ -113,11 +115,11 @@ export default function HomeCardRow({
           return (
             <div
               key={item.id}
-              className={
+              className={`mw-reveal-item ${
                 ranked
                   ? "w-[162px] sm:w-[192px] md:w-[210px] shrink-0 snap-start"
                   : "w-[136px] sm:w-[162px] md:w-[180px] shrink-0 snap-start"
-              }
+              }`}
             >
               <AnimeCard
                 title={displayTitle}

@@ -1,6 +1,6 @@
 export default function SearchLoading() {
   return (
-    <div className="w-full space-y-6 px-4 py-6 sm:px-6 sm:py-8 lg:px-10 xl:px-14 animate-pulse">
+    <div className="mw-page-enter w-full space-y-6 px-4 py-6 sm:px-6 sm:py-8 lg:px-10 xl:px-14 animate-pulse">
       <div className="h-7 w-52 rounded-lg bg-[#141b2b]" />
       <div className="flex gap-2 overflow-hidden">
         {Array.from({ length: 7 }).map((_, i) => (

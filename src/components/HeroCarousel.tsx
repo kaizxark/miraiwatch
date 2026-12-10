@@ -21,9 +21,14 @@ export default function HeroCarousel({ slides }: { slides: AniListMedia[] }) {
   const touchStartX = useRef<number | null>(null);
 
   useEffect(() => {
-    if (slides.length <= 1) return;
+    if (
+      slides.length <= 1 ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) return;
     const timer = setInterval(() => {
-      setIdx((prev) => (prev + 1) % slides.length);
+      if (document.visibilityState === "visible") {
+        setIdx((prev) => (prev + 1) % slides.length);
+      }
     }, 7000);
     return () => clearInterval(timer);
   }, [slides.length]);
@@ -71,7 +76,7 @@ export default function HeroCarousel({ slides }: { slides: AniListMedia[] }) {
               fill
               priority={idx === 0}
               sizes="100vw"
-              className="h-full w-full object-cover object-center transition-opacity duration-500"
+              className="mw-hero-image h-full w-full object-cover object-center"
             />
           </div>
         )}
@@ -85,14 +90,14 @@ export default function HeroCarousel({ slides }: { slides: AniListMedia[] }) {
               fill
               priority={idx === 0}
               sizes="(max-width: 767px) 100vw, 0px"
-              className="h-full w-full object-cover object-[50%_18%] transition-opacity duration-500"
+              className="mw-hero-image h-full w-full object-cover object-[50%_18%]"
             />
           </div>
         )}
 
         <div className="hero-shade absolute inset-0 pointer-events-none" />
 
-        <div className="relative z-10 flex h-full w-full items-end px-4 pb-10 sm:px-6 sm:pb-12 lg:px-10 xl:px-14">
+        <div key={`hero-copy-${current.id}`} className="mw-hero-copy relative z-10 flex h-full w-full items-end px-4 pb-10 sm:px-6 sm:pb-12 lg:px-10 xl:px-14">
           <div className="w-full max-w-2xl space-y-2.5 sm:space-y-3.5">
             <div className="inline-flex items-center gap-1.5 rounded-full border border-[#38bdf8]/40 bg-[#38bdf8]/15 px-2.5 py-1 text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-[#38bdf8] backdrop-blur-md">
               <Sparkles className="h-3 w-3" />
@@ -128,14 +133,14 @@ export default function HeroCarousel({ slides }: { slides: AniListMedia[] }) {
             <div className="flex items-center gap-2.5 sm:gap-3 pt-1">
               <Link
                 href={`/anime/id-${current.id}`}
-                className="hero-cta flex-1 sm:flex-none"
+                className="mw-interactive hero-cta flex-1 sm:flex-none"
               >
                 <Play className="h-4 w-4 fill-current" />
                 Watch Now
               </Link>
               <Link
                 href={`/anime/id-${current.id}`}
-                className="hero-dl flex-1 sm:flex-none"
+                className="mw-interactive hero-dl flex-1 sm:flex-none"
               >
                 <Info className="h-4 w-4" />
                 Episodes
@@ -150,7 +155,7 @@ export default function HeroCarousel({ slides }: { slides: AniListMedia[] }) {
               type="button"
               onClick={() => setIdx((prev) => (prev - 1 + slides.length) % slides.length)}
               aria-label="Previous slide"
-              className="absolute left-3 top-1/2 z-20 -translate-y-1/2 hidden md:flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-black/45 text-white opacity-0 backdrop-blur-md transition group-hover/hero:opacity-100 hover:border-[#38bdf8]/60 hover:bg-black/75"
+              className="mw-interactive absolute left-3 top-1/2 z-20 -translate-y-1/2 hidden md:flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-black/45 text-white opacity-0 backdrop-blur-md transition group-hover/hero:opacity-100 hover:border-[#38bdf8]/60 hover:bg-black/75"
             >
               <ChevronLeft className="h-5 w-5" />
             </button>
@@ -158,7 +163,7 @@ export default function HeroCarousel({ slides }: { slides: AniListMedia[] }) {
               type="button"
               onClick={() => setIdx((prev) => (prev + 1) % slides.length)}
               aria-label="Next slide"
-              className="absolute right-3 top-1/2 z-20 -translate-y-1/2 hidden md:flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-black/45 text-white opacity-0 backdrop-blur-md transition group-hover/hero:opacity-100 hover:border-[#38bdf8]/60 hover:bg-black/75"
+              className="mw-interactive absolute right-3 top-1/2 z-20 -translate-y-1/2 hidden md:flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-black/45 text-white opacity-0 backdrop-blur-md transition group-hover/hero:opacity-100 hover:border-[#38bdf8]/60 hover:bg-black/75"
             >
               <ChevronRight className="h-5 w-5" />
             </button>

@@ -1,6 +1,6 @@
 export default function AnimeDetailLoading() {
   return (
-    <div className="w-full space-y-8 px-4 py-6 sm:px-6 sm:py-8 lg:px-10 xl:px-14 animate-pulse">
+    <div className="mw-page-enter w-full space-y-8 px-4 py-6 sm:px-6 sm:py-8 lg:px-10 xl:px-14 animate-pulse">
       <div className="rounded-2xl border border-[#1f2a40] bg-[#0d121d] p-5 sm:p-8">
         <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-start">
           <div className="h-60 w-40 sm:h-72 sm:w-48 shrink-0 rounded-xl bg-[#141b2b]" />

@@ -21,6 +21,8 @@
   --input: #1f2a40;
   --ring: #38bdf8;
   --brand: #38bdf8;
+  --mw-ease-out: cubic-bezier(0.22, 0.68, 0, 1);
+  --mw-ease-spring: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 html,
@@ -299,4 +301,95 @@ body {
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+/* Motion stays CSS-only and favors transform/opacity so content is never blocked by animation work. */
+:where(a, button, input, select) {
+  -webkit-tap-highlight-color: transparent;
+}
+
+:where(a, button, input, select):focus-visible {
+  outline: 2px solid rgba(56, 189, 248, 0.9);
+  outline-offset: 3px;
+}
+
+.mw-interactive {
+  transition:
+    transform 220ms var(--mw-ease-spring),
+    color 180ms ease,
+    background-color 180ms ease,
+    border-color 180ms ease,
+    opacity 180ms ease;
+}
+
+.mw-interactive:active {
+  transform: scale(0.985);
+}
+
+.mw-card {
+  transition: transform 260ms var(--mw-ease-spring);
+}
+
+.mw-hero-copy,
+.mw-pop-in,
+.mw-player-feedback {
+  animation: mw-soft-enter 300ms var(--mw-ease-out) both;
+}
+
+.mw-hero-image {
+  animation: mw-hero-settle 800ms var(--mw-ease-out) both;
+}
+
+.mw-page-enter {
+  animation: mw-page-enter 340ms var(--mw-ease-out) both;
+}
+
+.mw-reveal-grid > .mw-reveal-item {
+  animation: mw-soft-enter 340ms var(--mw-ease-out) both;
+}
+
+.mw-reveal-grid > .mw-reveal-item:nth-child(1) { animation-delay: 16ms; }
+.mw-reveal-grid > .mw-reveal-item:nth-child(2) { animation-delay: 32ms; }
+.mw-reveal-grid > .mw-reveal-item:nth-child(3) { animation-delay: 48ms; }
+.mw-reveal-grid > .mw-reveal-item:nth-child(4) { animation-delay: 64ms; }
+.mw-reveal-grid > .mw-reveal-item:nth-child(5) { animation-delay: 80ms; }
+.mw-reveal-grid > .mw-reveal-item:nth-child(6) { animation-delay: 96ms; }
+.mw-reveal-grid > .mw-reveal-item:nth-child(7) { animation-delay: 112ms; }
+.mw-reveal-grid > .mw-reveal-item:nth-child(8) { animation-delay: 128ms; }
+
+.mw-stagger > :nth-child(1) { animation: mw-soft-enter 380ms var(--mw-ease-out) 20ms both; }
+.mw-stagger > :nth-child(2) { animation: mw-soft-enter 380ms var(--mw-ease-out) 55ms both; }
+.mw-stagger > :nth-child(3) { animation: mw-soft-enter 380ms var(--mw-ease-out) 90ms both; }
+.mw-stagger > :nth-child(4) { animation: mw-soft-enter 380ms var(--mw-ease-out) 125ms both; }
+.mw-stagger > :nth-child(5) { animation: mw-soft-enter 380ms var(--mw-ease-out) 160ms both; }
+
+@keyframes mw-soft-enter {
+  from { opacity: 0.82; transform: translate3d(0, 8px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes mw-page-enter {
+  from { opacity: 0.9; transform: translate3d(0, 6px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes mw-hero-settle {
+  from { opacity: 0.72; transform: scale(1.025); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .mw-interactive:hover { transform: translate3d(0, -1px, 0); }
+  .mw-card:hover { transform: translate3d(0, -4px, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
