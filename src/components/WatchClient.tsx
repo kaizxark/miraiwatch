@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, ListVideo, Search } from "lucide-react";
 import HlsPlayer from "@/components/HlsPlayer";
+import DownloadActions from "@/components/DownloadActions";
 import SeasonSelector from "@/components/SeasonSelector";
 import type { EpisodeStreamPayload, SeasonNode } from "@/lib/anime-api";
 import { recordWatchHistory, type HistoryItem } from "@/lib/supabase/history";
@@ -108,22 +109,30 @@ export default function WatchClient({ data, slug }: WatchClientProps) {
     };
     recordWatchHistory(entry).catch(() => {});
 
+    let seasonTimer: number | undefined;
+
     try {
       if (effectiveSlug.startsWith("id-")) {
         const rawSeasons = sessionStorage.getItem(`mw_seasons_${effectiveSlug}`);
         if (rawSeasons) {
           const parsed = JSON.parse(rawSeasons);
           if (parsed?.seasons?.length > 1) {
-            setSeasonData({
-              currentId: parsed.currentId,
-              seasons: parsed.seasons,
-            });
+            seasonTimer = window.setTimeout(() => {
+              setSeasonData({
+                currentId: parsed.currentId,
+                seasons: parsed.seasons,
+              });
+            }, 0);
           }
         }
       }
     } catch {
       // ignore storage errors
     }
+
+    return () => {
+      if (seasonTimer !== undefined) window.clearTimeout(seasonTimer);
+    };
   }, [episode, animeData, effectiveSlug]);
 
   // Warm the next stream payload without navigating away from the watch page.
@@ -223,6 +232,13 @@ export default function WatchClient({ data, slug }: WatchClientProps) {
               )}
             </div>
           </div>
+
+          <DownloadActions
+            episode={episode}
+            episodeList={episodeList}
+            animeTitle={animeData?.title || "Anime"}
+            slug={effectiveSlug}
+          />
         </div>
 
         <aside className="lg:col-span-4 xl:col-span-3">

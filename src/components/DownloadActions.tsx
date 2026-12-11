@@ -1,0 +1,390 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { Download, Layers, Loader2, X } from "lucide-react";
+import type { AnimeEpisode, EpisodeStreamPayload } from "@/lib/anime-api";
+
+type CurrentEpisode = EpisodeStreamPayload["episode"];
+type DownloadSource = { streamUrl: string };
+type DownloadProgress = (done: number, total: number) => void;
+
+const MAX_SEGMENTS = 6000;
+const MAX_EPISODE_BYTES = 700 * 1024 * 1024;
+
+function requestUrl(raw: string): string {
+  const resolved = new URL(raw, window.location.href);
+  if (
+    resolved.origin === window.location.origin &&
+    resolved.pathname === "/api/proxy"
+  ) {
+    return `${resolved.pathname}${resolved.search}`;
+  }
+  return `/api/proxy?url=${encodeURIComponent(resolved.toString())}`;
+}
+
+function looksLikePlaylist(raw: string): boolean {
+  try {
+    const url = new URL(raw, window.location.href);
+    if (url.pathname === "/api/proxy") {
+      const upstream = url.searchParams.get("url");
+      return upstream ? looksLikePlaylist(upstream) : false;
+    }
+    return url.pathname.toLowerCase().endsWith(".m3u8") || url.pathname === "/m3u8";
+  } catch {
+    return false;
+  }
+}
+
+function resolveUri(uri: string, baseUrl: string): string {
+  return new URL(uri.trim(), baseUrl).toString();
+}
+
+async function fetchResource(rawUrl: string, signal: AbortSignal) {
+  const response = await fetch(requestUrl(rawUrl), { signal, cache: "no-store" });
+  if (!response.ok) {
+    throw new Error(`The media source returned HTTP ${response.status}.`);
+  }
+  return response;
+}
+
+function selectVariant(lines: string[], manifestUrl: string): string | null {
+  const variants: { url: string; height: number; bandwidth: number }[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (!line.startsWith("#EXT-X-STREAM-INF:")) continue;
+    const uri = lines.slice(i + 1).find((candidate) => candidate && !candidate.startsWith("#"));
+    if (!uri) continue;
+    const height = Number(line.match(/RESOLUTION=\d+x(\d+)/i)?.[1] || 0);
+    const bandwidth = Number(line.match(/(?:AVERAGE-)?BANDWIDTH=(\d+)/i)?.[1] || 0);
+    variants.push({ url: resolveUri(uri, manifestUrl), height, bandwidth });
+  }
+  if (variants.length === 0) return null;
+  variants.sort((a, b) => b.height - a.height || b.bandwidth - a.bandwidth);
+  return variants[0].url;
+}
+
+function fileExtension(rawUrl: string, contentType: string): string | null {
+  const mime = contentType.split(";")[0].trim().toLowerCase();
+  if (mime === "video/mp4") return ".mp4";
+  if (mime === "video/webm") return ".webm";
+  if (mime === "video/mp2t") return ".ts";
+
+  try {
+    let url = new URL(rawUrl, window.location.href);
+    if (url.pathname === "/api/proxy") {
+      const upstream = url.searchParams.get("url");
+      if (upstream) url = new URL(upstream);
+    }
+    const match = url.pathname.match(/\.(mp4|m4v|mov|webm|mkv|ts)$/i);
+    return match ? `.${match[1].toLowerCase()}` : null;
+  } catch {
+    return null;
+  }
+}
+
+async function fetchPlaylist(
+  rawUrl: string,
+  signal: AbortSignal,
+  depth = 0
+): Promise<{ lines: string[]; manifestUrl: string }> {
+  if (depth > 3) throw new Error("The media source has too many playlist levels.");
+  const playlistRequest = requestUrl(rawUrl);
+  const manifestUrl = new URL(playlistRequest, window.location.href).toString();
+  const response = await fetch(playlistRequest, { signal, cache: "no-store" });
+  if (!response.ok) {
+    throw new Error(`The media source returned HTTP ${response.status}.`);
+  }
+
+  const contentType = response.headers.get("content-type") || "";
+  if (!contentType.toLowerCase().includes("mpegurl") && !looksLikePlaylist(rawUrl)) {
+    const extension = fileExtension(rawUrl, contentType);
+    if (!extension) {
+      throw new Error("This source did not provide a downloadable video file.");
+    }
+    const blob = await response.blob();
+    if (blob.size > MAX_EPISODE_BYTES) {
+      throw new Error("This episode is too large for an in-browser download.");
+    }
+    throw new DirectFileReady(blob, extension);
+  }
+
+  const text = await response.text();
+  if (!text.trimStart().startsWith("#EXTM3U")) {
+    throw new Error("The media source did not return a valid HLS playlist.");
+  }
+  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).map((line) => line.trim());
+
+  if (lines.some((line) => line.startsWith("#EXT-X-KEY:") && !/METHOD=NONE/i.test(line))) {
+    throw new Error("This stream is encrypted, so MiraiWatch will not export it.");
+  }
+  if (lines.some((line) => line.startsWith("#EXT-X-SESSION-KEY:"))) {
+    throw new Error("This stream uses a protected key, so it cannot be exported.");
+  }
+
+  const variant = selectVariant(lines, manifestUrl);
+  if (variant) {
+    if (lines.some((line) => line.startsWith("#EXT-X-MEDIA:TYPE=AUDIO"))) {
+      throw new Error("This playlist uses a separate audio track that is not supported for downloads.");
+    }
+    return fetchPlaylist(variant, signal, depth + 1);
+  }
+
+  if (!lines.includes("#EXT-X-ENDLIST")) {
+    throw new Error("Only completed episode playlists can be downloaded.");
+  }
+  if (lines.some((line) => line.startsWith("#EXT-X-BYTERANGE") || line.startsWith("#EXT-X-PART:"))) {
+    throw new Error("This playlist format is not supported for downloads.");
+  }
+
+  return { lines, manifestUrl };
+}
+
+class DirectFileReady extends Error {
+  blob: Blob;
+  extension: string;
+
+  constructor(blob: Blob, extension: string) {
+    super("Direct downloadable file");
+    this.blob = blob;
+    this.extension = extension;
+  }
+}
+
+async function createDownloadBlob(
+  streamUrl: string,
+  signal: AbortSignal,
+  onProgress: DownloadProgress
+): Promise<{ blob: Blob; extension: string }> {
+  try {
+    const { lines, manifestUrl } = await fetchPlaylist(streamUrl, signal);
+    const mapLines = lines.filter((line) => line.startsWith("#EXT-X-MAP:"));
+    if (mapLines.length > 1) {
+      throw new Error("This playlist changes initialization segments and is not supported for downloads.");
+    }
+
+    let initSegment: Blob | null = null;
+    if (mapLines.length === 1) {
+      const uri = mapLines[0].match(/URI="([^"]+)"/i)?.[1];
+      if (!uri) throw new Error("The playlist initialization segment is invalid.");
+      const initResponse = await fetchResource(resolveUri(uri, manifestUrl), signal);
+      initSegment = await initResponse.blob();
+    }
+
+    const segments = lines
+      .filter((line) => line && !line.startsWith("#"))
+      .map((line) => resolveUri(line, manifestUrl));
+    if (segments.length === 0) throw new Error("No video segments were found in the playlist.");
+    if (segments.length > MAX_SEGMENTS) throw new Error("This playlist contains too many segments.");
+
+    const segmentBlobs = new Array<Blob>(segments.length);
+    let nextIndex = 0;
+    let completed = 0;
+    let downloadedBytes = initSegment?.size || 0;
+    const worker = async () => {
+      while (true) {
+        const index = nextIndex++;
+        if (index >= segments.length) return;
+        const response = await fetchResource(segments[index], signal);
+        const blob = await response.blob();
+        downloadedBytes += blob.size;
+        if (downloadedBytes > MAX_EPISODE_BYTES) {
+          throw new Error("This episode is too large for an in-browser download.");
+        }
+        segmentBlobs[index] = blob;
+        completed++;
+        onProgress(completed, segments.length);
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(4, segments.length) }, worker));
+
+    const isFragmentedMp4 = Boolean(initSegment) || segments.some((segment) => /\.m4s(?:\?|$)/i.test(segment));
+    if (isFragmentedMp4 && !initSegment) {
+      throw new Error("The playlist is missing its MP4 initialization segment.");
+    }
+    const parts: BlobPart[] = [];
+    if (initSegment) parts.push(initSegment);
+    parts.push(...segmentBlobs);
+    return {
+      blob: new Blob(parts, { type: isFragmentedMp4 ? "video/mp4" : "video/mp2t" }),
+      extension: isFragmentedMp4 ? ".mp4" : ".ts",
+    };
+  } catch (error) {
+    if (error instanceof DirectFileReady) {
+      return { blob: error.blob, extension: error.extension };
+    }
+    throw error;
+  }
+}
+
+function safeFilePart(value: string): string {
+  return value
+    .replace(/[\\/:*?"<>|\u0000-\u001f]/g, "-")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 100) || "Anime";
+}
+
+function saveBlob(blob: Blob, filename: string) {
+  const objectUrl = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = objectUrl;
+  anchor.download = filename;
+  anchor.rel = "noopener";
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+}
+
+function wait(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const timer = window.setTimeout(resolve, ms);
+    signal.addEventListener(
+      "abort",
+      () => {
+        window.clearTimeout(timer);
+        reject(new DOMException("Download canceled", "AbortError"));
+      },
+      { once: true }
+    );
+  });
+}
+
+export default function DownloadActions({
+  episode,
+  episodeList,
+  animeTitle,
+  slug,
+}: {
+  episode: CurrentEpisode;
+  episodeList: AnimeEpisode[];
+  animeTitle: string;
+  slug: string;
+}) {
+  const controllerRef = useRef<AbortController | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState("");
+  const [error, setError] = useState("");
+
+  async function resolveStream(ep: AnimeEpisode, signal: AbortSignal): Promise<DownloadSource> {
+    if (ep.uid === episode.uid) return { streamUrl: episode.streamUrl };
+    const params = new URLSearchParams({ origin: ep.origin || episode.origin });
+    if (slug) params.set("slug", slug);
+    if (ep.number) params.set("ep", ep.number);
+    const response = await fetch(
+      `/api/watch/${encodeURIComponent(ep.uid)}?${params.toString()}`,
+      { cache: "no-store", signal }
+    );
+    if (!response.ok) throw new Error(`Episode ${ep.number} could not be resolved.`);
+    const payload = (await response.json()) as EpisodeStreamPayload;
+    if (!payload?.episode?.streamUrl) throw new Error(`Episode ${ep.number} has no downloadable source.`);
+    return { streamUrl: payload.episode.streamUrl };
+  }
+
+  async function startDownload(season: boolean) {
+    if (busy) return;
+    const controller = new AbortController();
+    controllerRef.current = controller;
+    setBusy(true);
+    setError("");
+    setStatus(season ? "Preparing season download…" : "Preparing episode download…");
+    const queue = season ? episodeList : [episode];
+    const failed: string[] = [];
+
+    try {
+      for (let index = 0; index < queue.length; index++) {
+        if (controller.signal.aborted) throw new DOMException("Download canceled", "AbortError");
+        const item = queue[index];
+        try {
+          setStatus(
+            season
+              ? `Episode ${index + 1}/${queue.length} · resolving stream…`
+              : "Resolving stream…"
+          );
+          const source = await resolveStream(item, controller.signal);
+          const result = await createDownloadBlob(source.streamUrl, controller.signal, (done, total) => {
+            setStatus(
+              season
+                ? `Episode ${index + 1}/${queue.length} · downloading segments ${done}/${total}`
+                : `Downloading segments ${done}/${total}`
+            );
+          });
+          const label = safeFilePart(animeTitle);
+          const number = safeFilePart(String(item.number || index + 1));
+          saveBlob(result.blob, `${label} - Episode ${number}${result.extension}`);
+          if (season && index < queue.length - 1) await wait(900, controller.signal);
+        } catch (episodeError) {
+          if ((episodeError as { name?: string })?.name === "AbortError") throw episodeError;
+          failed.push(String(item.number || index + 1));
+        }
+      }
+
+      if (failed.length > 0) {
+        setError(`Finished with ${failed.length} episode${failed.length === 1 ? "" : "s"} unavailable: ${failed.join(", ")}.`);
+      } else {
+        setStatus(season ? `Season download queue started for ${queue.length} episodes.` : "Episode download started.");
+      }
+    } catch (downloadError) {
+      if ((downloadError as { name?: string })?.name === "AbortError") {
+        setStatus("Download canceled.");
+      } else {
+        setError(downloadError instanceof Error ? downloadError.message : "Download failed.");
+      }
+    } finally {
+      if (controllerRef.current === controller) controllerRef.current = null;
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => void startDownload(false)}
+          disabled={busy}
+          className="mw-interactive apple-glass-pill inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold text-white/80 transition hover:text-white disabled:cursor-wait disabled:opacity-50"
+        >
+          <Download className="h-3.5 w-3.5 text-[#7dd3fc]" />
+          Download episode
+        </button>
+        <button
+          type="button"
+          onClick={() => void startDownload(true)}
+          disabled={busy || episodeList.length === 0}
+          className="mw-interactive apple-glass-pill inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold text-white/80 transition hover:text-white disabled:cursor-wait disabled:opacity-50"
+        >
+          <Layers className="h-3.5 w-3.5 text-[#7dd3fc]" />
+          Download season ({episodeList.length})
+        </button>
+        {busy && (
+          <button
+            type="button"
+            onClick={() => controllerRef.current?.abort()}
+            className="mw-interactive apple-glass-pill inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold text-rose-200"
+          >
+            <X className="h-3.5 w-3.5" />
+            Cancel
+          </button>
+        )}
+      </div>
+      {busy && (
+        <p role="status" className="flex items-center gap-2 text-xs text-white/55">
+          <Loader2 className="h-3.5 w-3.5 animate-spin text-[#7dd3fc]" />
+          {status}
+        </p>
+      )}
+      {!busy && status && <p role="status" className="text-xs text-white/55">{status}</p>}
+      {!busy && seasonMessage(episodeList.length) && (
+        <p className="text-[11px] text-white/45">
+          The season queue saves one file per episode. Allow multiple downloads if your browser prompts.
+        </p>
+      )}
+      {error && <p role="alert" className="text-xs text-amber-200">{error}</p>}
+    </div>
+  );
+}
+
+function seasonMessage(count: number): boolean {
+  return count > 1;
+}
