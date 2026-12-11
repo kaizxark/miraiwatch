@@ -544,7 +544,7 @@ export default function ProfileClient() {
   ];
 
   return (
-    <div className="mw-page-enter mx-auto w-full max-w-6xl space-y-7 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+    <div className="mw-page-enter mx-auto w-full min-w-0 max-w-6xl space-y-7 px-4 py-6 pb-32 sm:px-6 sm:py-8 sm:pb-24 lg:px-8">
       {/* Atmospheric Liquid Glass Header */}
       <section className="apple-glass-elevated relative overflow-hidden rounded-3xl">
         {heroBackdrop ? (
@@ -677,12 +677,14 @@ export default function ProfileClient() {
               </div>
 
               <div
-                className={`grid gap-4 ${
-                  history.length > 1 ? "lg:grid-cols-[1.4fr_1fr]" : "grid-cols-1"
+                className={`grid min-w-0 grid-cols-1 gap-4 ${
+                  history.length > 1
+                    ? "lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]"
+                    : "grid-cols-1"
                 }`}
               >
                 {/* Primary Resume Glass Card */}
-                <div className="apple-glass group relative overflow-hidden rounded-2xl p-4 sm:p-5">
+                <div className="apple-glass group relative min-w-0 overflow-hidden rounded-2xl p-4 sm:p-5">
                   {latestHistory.poster && (
                     <img
                       src={latestHistory.poster}
@@ -741,7 +743,7 @@ export default function ProfileClient() {
 
                 {/* Next 3 Recent Items */}
                 {history.length > 1 && (
-                  <div className="apple-glass flex flex-col justify-center gap-2 rounded-2xl p-3.5">
+                  <div className="apple-glass flex min-w-0 flex-col justify-center gap-2 rounded-2xl p-3.5">
                     {history.slice(1, 4).map((item) => (
                       <Link
                         key={item.origin}
@@ -776,13 +778,13 @@ export default function ProfileClient() {
           )}
 
           {/* Watchlist with Status Filters & Custom Glass Dropdown */}
-          <section className="space-y-4">
+          <section className="min-w-0 space-y-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <h2 className="text-base sm:text-lg font-semibold tracking-tight text-[#f8fafc]">
                 Watchlist
               </h2>
 
-              <div className="no-scrollbar -mx-4 flex items-center gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
+              <div className="no-scrollbar flex min-w-0 flex-wrap items-center gap-1.5 pb-1">
                 {(
                   [
                     { id: "all", label: "All" },
@@ -829,14 +831,14 @@ export default function ProfileClient() {
                 </Link>
               </div>
             ) : (
-              <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+              <div className="grid min-w-0 grid-cols-2 gap-3.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
                 {visibleWatchlist.map((item) => {
                   const meta =
                     STATUS_META[item.status] || STATUS_META.plan_to_watch;
                   return (
                     <div
                       key={item.anime_id}
-                      className="apple-glass group relative flex flex-col overflow-hidden rounded-2xl transition hover:border-white/25"
+                      className="apple-glass group relative flex min-w-0 flex-col overflow-hidden rounded-2xl transition hover:border-white/25"
                     >
                       <Link
                         href={`/anime/${encodeURIComponent(item.slug)}`}
