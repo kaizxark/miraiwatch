@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { Download, Layers, Loader2, X } from "lucide-react";
 import type { AnimeEpisode, EpisodeStreamPayload } from "@/lib/anime-api";
+import { storeDownload } from "@/lib/download-storage";
 
 type CurrentEpisode = EpisodeStreamPayload["episode"];
 type DownloadSource = { streamUrl: string };
@@ -290,6 +291,7 @@ export default function DownloadActions({
     setStatus(season ? "Preparing season download…" : "Preparing episode download…");
     const queue = season ? episodeList : [episode];
     const failed: string[] = [];
+    const librarySaveFailed: string[] = [];
 
     try {
       for (let index = 0; index < queue.length; index++) {
@@ -311,7 +313,24 @@ export default function DownloadActions({
           });
           const label = safeFilePart(animeTitle);
           const number = safeFilePart(String(item.number || index + 1));
-          saveBlob(result.blob, `${label} - Episode ${number}${result.extension}`);
+          const fileName = `${label} - Episode ${number}${result.extension}`;
+          try {
+            await storeDownload(
+              {
+                id: `${item.origin || episode.origin}:${item.uid}`,
+                animeTitle,
+                episodeNumber: String(item.number || index + 1),
+                fileName,
+                mimeType: result.blob.type || "application/octet-stream",
+                size: result.blob.size,
+                createdAt: Date.now(),
+              },
+              result.blob
+            );
+          } catch {
+            librarySaveFailed.push(String(item.number || index + 1));
+          }
+          saveBlob(result.blob, fileName);
           if (season && index < queue.length - 1) await wait(900, controller.signal);
         } catch (episodeError) {
           if ((episodeError as { name?: string })?.name === "AbortError") throw episodeError;
@@ -321,9 +340,16 @@ export default function DownloadActions({
 
       if (failed.length > 0) {
         setError(`Finished with ${failed.length} episode${failed.length === 1 ? "" : "s"} unavailable: ${failed.join(", ")}.`);
-      } else {
-        setStatus(season ? `Season download queue started for ${queue.length} episodes.` : "Episode download started.");
       }
+      const completed = queue.length - failed.length;
+      const summary = season
+        ? `Season queue finished: ${completed}/${queue.length} files downloaded.`
+        : "Episode download finished.";
+      setStatus(
+        librarySaveFailed.length
+          ? `${summary} Browser storage was unavailable for episode${librarySaveFailed.length === 1 ? "" : "s"} ${librarySaveFailed.join(", ")}; those files were still sent to your device.`
+          : `${summary} Saved copies are available in Downloads.`
+      );
     } catch (downloadError) {
       if ((downloadError as { name?: string })?.name === "AbortError") {
         setStatus("Download canceled.");
