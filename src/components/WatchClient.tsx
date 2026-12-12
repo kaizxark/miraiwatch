@@ -7,6 +7,7 @@ import {
   ChevronRight,
   ListVideo,
   Minimize2,
+  PictureInPicture2,
   Search,
   SlidersHorizontal,
   Subtitles,
@@ -34,8 +35,11 @@ export default function WatchClient({ data, slug }: WatchClientProps) {
     levels,
     currentLevel,
     activeSub,
+    pipSupported,
+    pipActive,
     setQualityLevel,
     setActiveSub,
+    togglePictureInPicture,
     openWatchSession,
     switchEpisode,
     minimizePlayer,
@@ -199,6 +203,21 @@ export default function WatchClient({ data, slug }: WatchClientProps) {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              {pipSupported && (
+                <button
+                  type="button"
+                  onClick={togglePictureInPicture}
+                  className={`mw-interactive inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs font-semibold transition ${
+                    pipActive
+                      ? "apple-glass-pill-active text-white"
+                      : "apple-glass-pill text-white/80 hover:text-white"
+                  }`}
+                >
+                  <PictureInPicture2 className="h-3.5 w-3.5 text-[#7dd3fc]" />
+                  <span>{pipActive ? "In PiP" : "Pop out"}</span>
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={minimizePlayer}

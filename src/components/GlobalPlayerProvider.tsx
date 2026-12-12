@@ -11,7 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Maximize2, Pause, Play, X } from "lucide-react";
+import { Maximize2, Pause, PictureInPicture2, Play, X } from "lucide-react";
 import HlsPlayer, {
   type HlsPlayerController,
   type HlsQualityLevel,
@@ -42,8 +42,11 @@ interface GlobalPlayerContextValue {
   levels: HlsQualityLevel[];
   currentLevel: number;
   activeSub: string;
+  pipSupported: boolean;
+  pipActive: boolean;
   setQualityLevel: (levelIdx: number) => void;
   setActiveSub: (subLabel: string) => void;
+  togglePictureInPicture: () => void;
   openWatchSession: (data: EpisodeStreamPayload, slug: string) => void;
   switchEpisode: (uid: string) => Promise<void>;
   minimizePlayer: () => void;
@@ -78,6 +81,8 @@ export function GlobalPlayerProvider({ children }: { children: ReactNode }) {
   const [levels, setLevels] = useState<HlsQualityLevel[]>([]);
   const [currentLevel, setCurrentLevel] = useState<number>(-1);
   const [activeSub, setActiveSub] = useState<string>("English");
+  const [pipSupported, setPipSupported] = useState<boolean>(false);
+  const [pipActive, setPipActive] = useState<boolean>(false);
 
   const controllerRef = useRef<HlsPlayerController | null>(null);
   const switchControllerRef = useRef<AbortController | null>(null);
@@ -335,6 +340,50 @@ export function GlobalPlayerProvider({ children }: { children: ReactNode }) {
     []
   );
 
+  const handlePipStateChange = useCallback((supported: boolean, active: boolean) => {
+    setPipSupported(supported);
+    setPipActive(active);
+  }, []);
+
+  const togglePictureInPicture = useCallback(() => {
+    void controllerRef.current?.togglePictureInPicture();
+  }, []);
+
+  const handlePrevTrack = useCallback(() => {
+    if (!session) return;
+    const { episode, episodeList } = session.data;
+    const rawIdx = episodeList.findIndex((e) => e.uid === episode.uid);
+    const currentIdx =
+      rawIdx >= 0
+        ? rawIdx
+        : episodeList.findIndex(
+            (e) => String(e.number).trim() === String(episode.number).trim()
+          );
+    const prevEp = currentIdx > 0 ? episodeList[currentIdx - 1] : null;
+    if (prevEp) {
+      void switchEpisode(prevEp.uid);
+    }
+  }, [session, switchEpisode]);
+
+  const handleNextTrack = useCallback(() => {
+    if (!session) return;
+    const { episode, episodeList } = session.data;
+    const rawIdx = episodeList.findIndex((e) => e.uid === episode.uid);
+    const currentIdx =
+      rawIdx >= 0
+        ? rawIdx
+        : episodeList.findIndex(
+            (e) => String(e.number).trim() === String(episode.number).trim()
+          );
+    const nextEp =
+      currentIdx >= 0 && currentIdx < episodeList.length - 1
+        ? episodeList[currentIdx + 1]
+        : null;
+    if (nextEp) {
+      void switchEpisode(nextEp.uid);
+    }
+  }, [session, switchEpisode]);
+
   return (
     <GlobalPlayerContext.Provider
       value={{
@@ -348,8 +397,11 @@ export function GlobalPlayerProvider({ children }: { children: ReactNode }) {
         levels,
         currentLevel,
         activeSub,
+        pipSupported,
+        pipActive,
         setQualityLevel,
         setActiveSub,
+        togglePictureInPicture,
         openWatchSession,
         switchEpisode,
         minimizePlayer,
@@ -365,12 +417,17 @@ export function GlobalPlayerProvider({ children }: { children: ReactNode }) {
           isSwitchingEpisode={isSwitchingEpisode}
           activeSub={activeSub}
           currentLevel={currentLevel}
+          pipSupported={pipSupported}
           controllerRef={controllerRef}
           onEnded={handleEnded}
           onMinimize={minimizePlayer}
           onExpand={expandPlayer}
           onClose={closePlayer}
+          onPrevTrack={handlePrevTrack}
+          onNextTrack={handleNextTrack}
           onLevelsChange={handleLevelsChange}
+          onPipStateChange={handlePipStateChange}
+          onTogglePip={togglePictureInPicture}
         />
       )}
     </GlobalPlayerContext.Provider>
@@ -391,12 +448,17 @@ interface OverlayProps {
   isSwitchingEpisode: boolean;
   activeSub: string;
   currentLevel: number;
+  pipSupported: boolean;
   controllerRef: React.RefObject<HlsPlayerController | null>;
   onEnded: () => void;
   onMinimize: () => void;
   onExpand: () => void;
   onClose: () => void;
+  onPrevTrack: () => void;
+  onNextTrack: () => void;
   onLevelsChange: (levels: HlsQualityLevel[], levelIdx: number) => void;
+  onPipStateChange: (supported: boolean, active: boolean) => void;
+  onTogglePip: () => void;
 }
 
 function PersistentPlayerOverlay({
@@ -405,12 +467,17 @@ function PersistentPlayerOverlay({
   isSwitchingEpisode,
   activeSub,
   currentLevel,
+  pipSupported,
   controllerRef,
   onEnded,
   onMinimize,
   onExpand,
   onClose,
+  onPrevTrack,
+  onNextTrack,
   onLevelsChange,
+  onPipStateChange,
+  onTogglePip,
 }: OverlayProps) {
   const [playback, setPlayback] = useState<{
     playing: boolean;
@@ -826,7 +893,10 @@ function PersistentPlayerOverlay({
           currentLevel={currentLevel}
           onMinimize={onMinimize}
           onExpand={handleMiniExpandClick}
+          onPrevTrack={onPrevTrack}
+          onNextTrack={onNextTrack}
           onLevelsChange={onLevelsChange}
+          onPipStateChange={onPipStateChange}
           onPlaybackChange={setPlayback}
           onPointerStartMinimizeDrag={handlePointerStartMinimizeDrag}
           controllerRef={controllerRef}
@@ -851,7 +921,7 @@ function PersistentPlayerOverlay({
               </p>
             </button>
 
-            <div className="flex items-center gap-1 shrink-0">
+            <div className="flex items-center gap-0.5 shrink-0">
               <button
                 type="button"
                 onClick={(e) => {
@@ -867,6 +937,21 @@ function PersistentPlayerOverlay({
                   <Play className="h-4 w-4 fill-current translate-x-[1px]" />
                 )}
               </button>
+
+              {pipSupported && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onTogglePip();
+                  }}
+                  aria-label="Float over home screen (PiP)"
+                  title="Float video over home screen & other apps"
+                  className="mw-interactive flex h-9 w-9 items-center justify-center rounded-full text-[#7dd3fc] transition hover:bg-white/[0.14]"
+                >
+                  <PictureInPicture2 className="h-4 w-4" />
+                </button>
+              )}
 
               <button
                 type="button"

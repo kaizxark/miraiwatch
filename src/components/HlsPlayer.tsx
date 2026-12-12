@@ -13,10 +13,18 @@ import {
   ChevronDown,
   FastForward,
   Loader2,
+  PictureInPicture2,
   RotateCcw,
 } from "lucide-react";
 import type { SubtitleTrack, SkipSegment } from "@/lib/anime-api";
 import { buildProxyUrl, isProxiedUrl } from "@/lib/proxy-url";
+
+type VendorVideoElement = HTMLVideoElement & {
+  autoPictureInPicture?: boolean;
+  webkitSupportsPresentationMode?: (mode: string) => boolean;
+  webkitPresentationMode?: string;
+  webkitSetPresentationMode?: (mode: string) => void;
+};
 
 export interface HlsQualityLevel {
   index: number;
@@ -27,6 +35,7 @@ export interface HlsPlayerController {
   togglePlay: () => void;
   setQualityLevel: (levelIdx: number) => void;
   refreshStream: () => void;
+  togglePictureInPicture: () => Promise<void>;
 }
 
 interface HlsPlayerProps {
@@ -49,7 +58,10 @@ interface HlsPlayerProps {
   currentLevel?: number;
   onMinimize?: () => void;
   onExpand?: () => void;
+  onPrevTrack?: () => void;
+  onNextTrack?: () => void;
   onLevelsChange?: (levels: HlsQualityLevel[], currentLevel: number) => void;
+  onPipStateChange?: (supported: boolean, active: boolean) => void;
   onPlaybackChange?: (state: {
     playing: boolean;
     currentTime: number;
@@ -74,7 +86,10 @@ export default function HlsPlayer({
   currentLevel = -1,
   onMinimize,
   onExpand,
+  onPrevTrack,
+  onNextTrack,
   onLevelsChange,
+  onPipStateChange,
   onPlaybackChange,
   onPointerStartMinimizeDrag,
   controllerRef,
@@ -86,6 +101,8 @@ export default function HlsPlayer({
   const [useProxyFallback, setUseProxyFallback] = useState<boolean>(false);
   const [useBackupStream, setUseBackupStream] = useState<boolean>(false);
   const [reloadKey, setReloadKey] = useState<number>(0);
+  const [pipSupported, setPipSupported] = useState<boolean>(false);
+  const [pipActive, setPipActive] = useState<boolean>(false);
   const [skipPrompt, setSkipPrompt] = useState<{
     label: string;
     targetTime: number;
@@ -95,12 +112,18 @@ export default function HlsPlayer({
   const onEndedRef = useRef(onEnded);
   const onLevelsChangeRef = useRef(onLevelsChange);
   const onPlaybackChangeRef = useRef(onPlaybackChange);
+  const onPipStateChangeRef = useRef(onPipStateChange);
+  const onPrevTrackRef = useRef(onPrevTrack);
+  const onNextTrackRef = useRef(onNextTrack);
   const currentLevelRef = useRef(currentLevel);
 
   useEffect(() => {
     onEndedRef.current = onEnded;
     onLevelsChangeRef.current = onLevelsChange;
     onPlaybackChangeRef.current = onPlaybackChange;
+    onPipStateChangeRef.current = onPipStateChange;
+    onPrevTrackRef.current = onPrevTrack;
+    onNextTrackRef.current = onNextTrack;
     currentLevelRef.current = currentLevel;
   });
 
@@ -124,6 +147,52 @@ export default function HlsPlayer({
     setReloadKey((key) => key + 1);
   }, []);
 
+  const enterOsPip = useCallback(async () => {
+    const video = videoRef.current as VendorVideoElement | null;
+    if (!video || video.readyState < 1) return;
+    try {
+      if (
+        document.pictureInPictureElement !== video &&
+        document.pictureInPictureEnabled &&
+        typeof video.requestPictureInPicture === "function" &&
+        !video.disablePictureInPicture
+      ) {
+        await video.requestPictureInPicture();
+        return;
+      }
+      if (
+        video.webkitPresentationMode !== "picture-in-picture" &&
+        video.webkitSupportsPresentationMode?.("picture-in-picture") &&
+        video.webkitSetPresentationMode
+      ) {
+        video.webkitSetPresentationMode("picture-in-picture");
+      }
+    } catch {
+      // ignore user-gesture / OS PiP restrictions
+    }
+  }, []);
+
+  const togglePictureInPicture = useCallback(async () => {
+    const video = videoRef.current as VendorVideoElement | null;
+    if (!video) return;
+    try {
+      if (document.pictureInPictureElement === video) {
+        await document.exitPictureInPicture();
+        return;
+      }
+      if (
+        video.webkitPresentationMode === "picture-in-picture" &&
+        video.webkitSetPresentationMode
+      ) {
+        video.webkitSetPresentationMode("inline");
+        return;
+      }
+      await enterOsPip();
+    } catch {
+      // ignore unsupported PiP transitions
+    }
+  }, [enterOsPip]);
+
   useImperativeHandle(
     controllerRef,
     () => ({
@@ -142,8 +211,9 @@ export default function HlsPlayer({
         }
       },
       refreshStream: handleRefreshStream,
+      togglePictureInPicture,
     }),
-    [handleRefreshStream]
+    [handleRefreshStream, togglePictureInPicture]
   );
 
   useEffect(() => {
@@ -261,27 +331,138 @@ export default function HlsPlayer({
     return () => clearTimeout(timer);
   }, [activeSub, subtitles, playbackUrl]);
 
-  // OS MediaSession metadata & play/pause integration
+  // Detect OS Picture-in-Picture support, enable autoPictureInPicture, and listen for PiP events
+  useEffect(() => {
+    const video = videoRef.current as VendorVideoElement | null;
+    if (!video) return;
+
+    video.autoPictureInPicture = true;
+    const supported = Boolean(
+      (typeof document !== "undefined" &&
+        document.pictureInPictureEnabled &&
+        typeof video.requestPictureInPicture === "function") ||
+        video.webkitSupportsPresentationMode?.("picture-in-picture")
+    );
+
+    const initTimer = window.setTimeout(() => {
+      const initialActive =
+        document.pictureInPictureElement === video ||
+        video.webkitPresentationMode === "picture-in-picture";
+      setPipSupported(supported);
+      setPipActive(initialActive);
+      onPipStateChangeRef.current?.(supported, initialActive);
+    }, 0);
+
+    const onEnterPip = () => {
+      setPipActive(true);
+      onPipStateChangeRef.current?.(supported, true);
+    };
+    const onLeavePip = () => {
+      setPipActive(false);
+      onPipStateChangeRef.current?.(supported, false);
+    };
+    const onWebkitMode = () => {
+      const active = video.webkitPresentationMode === "picture-in-picture";
+      setPipActive(active);
+      onPipStateChangeRef.current?.(supported, active);
+    };
+
+    video.addEventListener("enterpictureinpicture", onEnterPip);
+    video.addEventListener("leavepictureinpicture", onLeavePip);
+    video.addEventListener("webkitpresentationmodechanged", onWebkitMode);
+
+    return () => {
+      window.clearTimeout(initTimer);
+      video.removeEventListener("enterpictureinpicture", onEnterPip);
+      video.removeEventListener("leavepictureinpicture", onLeavePip);
+      video.removeEventListener("webkitpresentationmodechanged", onWebkitMode);
+    };
+  }, [playbackUrl]);
+
+  // Opportunistic OS PiP when user leaves the app / switches to phone home screen
+  useEffect(() => {
+    const tryAutoPip = () => {
+      const video = videoRef.current;
+      if (!video || video.paused || video.ended || video.muted) return;
+      if (document.visibilityState === "hidden") {
+        void enterOsPip();
+      }
+    };
+    const onPageHide = () => {
+      const video = videoRef.current;
+      if (video && !video.paused && !video.ended && !video.muted) {
+        void enterOsPip();
+      }
+    };
+
+    document.addEventListener("visibilitychange", tryAutoPip);
+    window.addEventListener("pagehide", onPageHide);
+    return () => {
+      document.removeEventListener("visibilitychange", tryAutoPip);
+      window.removeEventListener("pagehide", onPageHide);
+    };
+  }, [enterOsPip]);
+
+  // OS MediaSession metadata, auto-PiP handler, & hardware/lockscreen controls
   useEffect(() => {
     if (typeof navigator === "undefined" || !("mediaSession" in navigator)) {
       return;
     }
+    const ms = navigator.mediaSession;
+    const setHandler = (
+      action: MediaSessionAction,
+      handler: MediaSessionActionHandler | null
+    ) => {
+      try {
+        ms.setActionHandler(action, handler);
+      } catch {
+        // unsupported action in this browser
+      }
+    };
+
     try {
-      navigator.mediaSession.metadata = new MediaMetadata({
+      ms.metadata = new MediaMetadata({
         title: title || "Episode",
         artist: animeTitle || "MiraiWatch",
         artwork: poster ? [{ src: poster }] : [],
       });
-      navigator.mediaSession.setActionHandler("play", () => {
-        void videoRef.current?.play().catch(() => {});
-      });
-      navigator.mediaSession.setActionHandler("pause", () => {
-        videoRef.current?.pause();
-      });
     } catch {
-      // ignore unsupported MediaSession environments
+      // ignore unsupported metadata
     }
-  }, [title, animeTitle, poster]);
+
+    setHandler("play", () => {
+      void videoRef.current?.play().catch(() => {});
+    });
+    setHandler("pause", () => {
+      videoRef.current?.pause();
+    });
+    setHandler("seekbackward", (details) => {
+      const video = videoRef.current;
+      if (!video) return;
+      video.currentTime = Math.max(0, video.currentTime - (details.seekOffset || 10));
+    });
+    setHandler("seekforward", (details) => {
+      const video = videoRef.current;
+      if (!video) return;
+      const limit = Number.isFinite(video.duration) ? video.duration : Infinity;
+      video.currentTime = Math.min(limit, video.currentTime + (details.seekOffset || 10));
+    });
+    setHandler("seekto", (details) => {
+      const video = videoRef.current;
+      if (video && typeof details.seekTime === "number") {
+        video.currentTime = details.seekTime;
+      }
+    });
+    setHandler("enterpictureinpicture" as MediaSessionAction, () => {
+      void enterOsPip();
+    });
+    setHandler("previoustrack", () => {
+      onPrevTrackRef.current?.();
+    });
+    setHandler("nexttrack", () => {
+      onNextTrackRef.current?.();
+    });
+  }, [title, animeTitle, poster, enterOsPip]);
 
   const handleSkip = useCallback(() => {
     if (videoRef.current && skipPrompt) {
@@ -310,10 +491,29 @@ export default function HlsPlayer({
   const reportPlayback = useCallback(() => {
     const video = videoRef.current;
     if (!video) return;
+    const playing = !video.paused && !video.ended;
+    const currentTime = Number.isFinite(video.currentTime) ? video.currentTime : 0;
+    const duration = Number.isFinite(video.duration) ? video.duration : 0;
+
+    if (typeof navigator !== "undefined" && "mediaSession" in navigator) {
+      try {
+        navigator.mediaSession.playbackState = playing ? "playing" : "paused";
+        if (duration > 0 && currentTime >= 0 && currentTime <= duration) {
+          navigator.mediaSession.setPositionState({
+            duration,
+            playbackRate: video.playbackRate || 1,
+            position: currentTime,
+          });
+        }
+      } catch {
+        // ignore unsupported setPositionState
+      }
+    }
+
     onPlaybackChangeRef.current?.({
-      playing: !video.paused && !video.ended,
-      currentTime: Number.isFinite(video.currentTime) ? video.currentTime : 0,
-      duration: Number.isFinite(video.duration) ? video.duration : 0,
+      playing,
+      currentTime,
+      duration,
     });
   }, []);
 
@@ -362,6 +562,7 @@ export default function HlsPlayer({
         ref={videoRef}
         controls={!mini}
         playsInline
+        disablePictureInPicture={false}
         crossOrigin="anonymous"
         poster={poster}
         onTimeUpdate={handleTimeUpdate}
@@ -426,19 +627,43 @@ export default function HlsPlayer({
       )}
 
       {!mini && (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            handleRefreshStream();
-          }}
-          aria-label="Refresh stream"
-          title="Refresh stream"
-          className="mw-interactive apple-glass-pill absolute right-3 top-3 z-30 inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold text-white shadow-lg transition hover:bg-white/20"
-        >
-          <RotateCcw className="h-3.5 w-3.5" />
-          <span>Refresh stream</span>
-        </button>
+        <div className="absolute right-3 top-3 z-30 flex items-center gap-1.5">
+          {pipSupported && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                void togglePictureInPicture();
+              }}
+              aria-label={pipActive ? "Exit Picture-in-Picture" : "Pop out Picture-in-Picture"}
+              title="Float video over home screen & other apps (PiP)"
+              className={`mw-interactive inline-flex items-center gap-1.5 rounded-full px-2.5 sm:px-3 py-2 text-xs font-semibold text-white shadow-lg transition ${
+                pipActive
+                  ? "apple-glass-pill-active"
+                  : "apple-glass-pill hover:bg-white/20"
+              }`}
+            >
+              <PictureInPicture2 className="h-3.5 w-3.5 text-[#7dd3fc]" />
+              <span className="hidden sm:inline">
+                {pipActive ? "In PiP" : "Pop out"}
+              </span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              handleRefreshStream();
+            }}
+            aria-label="Refresh stream"
+            title="Refresh stream"
+            className="mw-interactive apple-glass-pill inline-flex items-center gap-1.5 rounded-full px-2.5 sm:px-3 py-2 text-xs font-semibold text-white shadow-lg transition hover:bg-white/20"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Refresh stream</span>
+          </button>
+        </div>
       )}
 
       {isSwitching && (
