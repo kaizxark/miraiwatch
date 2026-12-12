@@ -22,7 +22,11 @@ import {
 import { useAuth } from "@/components/AuthProvider";
 import { createClient } from "@/lib/supabase/client";
 import { getSupabaseConfig } from "@/lib/supabase/config";
-import { fetchWatchHistory, type HistoryItem } from "@/lib/supabase/history";
+import {
+  fetchWatchHistory,
+  invalidateWatchHistoryCache,
+  type HistoryItem,
+} from "@/lib/supabase/history";
 import type { WatchlistRow, WatchlistStatus } from "@/lib/supabase/types";
 
 const GENRE_OPTIONS = [
@@ -103,8 +107,15 @@ function GoogleIcon() {
 }
 
 export default function ProfileClient() {
-  const { user, profile, loading, isConfigured, refreshProfile, signOut } =
-    useAuth();
+  const {
+    user,
+    profile,
+    loading,
+    isConfigured,
+    refreshProfile,
+    setWatchlistSaved,
+    signOut,
+  } = useAuth();
 
   const [activeTab, setActiveTab] = useState<ProfileTab>("library");
   const [statusFilter, setStatusFilter] = useState<"all" | WatchlistStatus>(
@@ -272,6 +283,7 @@ export default function ProfileClient() {
     if (!supabase) return;
 
     setWatchlist((prev) => prev.filter((item) => item.anime_id !== animeId));
+    setWatchlistSaved(animeId, false);
     await supabase
       .from("watchlist")
       .delete()
@@ -281,6 +293,7 @@ export default function ProfileClient() {
 
   const handleRemoveHistory = async (origin: string) => {
     setHistory((prev) => prev.filter((item) => item.origin !== origin));
+    invalidateWatchHistoryCache();
     try {
       const raw = localStorage.getItem("kunai_history");
       if (raw) {
@@ -310,6 +323,7 @@ export default function ProfileClient() {
     if (clearingHistory || history.length === 0) return;
     setClearingHistory(true);
     setHistory([]);
+    invalidateWatchHistoryCache();
     try {
       localStorage.removeItem("kunai_history");
     } catch {

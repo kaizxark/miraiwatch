@@ -1,5 +1,6 @@
-const CACHE_NAME = "miraiwatch-static-v1";
+const CACHE_NAME = "miraiwatch-static-v2";
 const PRECACHE_URLS = [
+  "/",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
   "/icons/icon-maskable-512.png",
@@ -40,6 +41,26 @@ self.addEventListener("fetch", (event) => {
     url.origin !== self.location.origin ||
     url.pathname.startsWith("/api/")
   ) {
+    return;
+  }
+
+  // Network-first for page navigations with offline shell fallback so Chrome
+  // recognizes start_url as standalone WebAPK installable.
+  if (request.mode === "navigate") {
+    event.respondWith(
+      fetch(request)
+        .then((res) => {
+          if (res.ok && url.pathname === "/") {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((c) => c.put("/", copy));
+          }
+          return res;
+        })
+        .catch(async () => {
+          const cached = await caches.match(request);
+          return cached || (await caches.match("/")) || Response.error();
+        })
+    );
     return;
   }
 

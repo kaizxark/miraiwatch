@@ -8,6 +8,11 @@ import DownloadActions from "@/components/DownloadActions";
 import SeasonSelector from "@/components/SeasonSelector";
 import type { EpisodeStreamPayload, SeasonNode } from "@/lib/anime-api";
 import { recordWatchHistory, type HistoryItem } from "@/lib/supabase/history";
+import {
+  getCachedStream,
+  prefetchEpisodeStream,
+  setCachedStream,
+} from "@/lib/client-anime-cache";
 
 interface WatchClientProps {
   data: EpisodeStreamPayload;
@@ -55,6 +60,15 @@ export default function WatchClient({ data, slug }: WatchClientProps) {
   const switchEpisode = useCallback(async (uid: string) => {
     if (uid === episode.uid || isSwitchingEpisode) return;
 
+    const cached = getCachedStream(episode.origin, uid);
+    if (cached?.episode?.streamUrl) {
+      setSwitchError(null);
+      setCurrentData(cached);
+      const nextHref = `/watch/${encodeURIComponent(uid)}?origin=${encodeURIComponent(cached.episode.origin)}&slug=${encodeURIComponent(effectiveSlug)}`;
+      window.history.replaceState(null, "", nextHref);
+      return;
+    }
+
     switchControllerRef.current?.abort();
     const controller = new AbortController();
     switchControllerRef.current = controller;
@@ -80,8 +94,9 @@ export default function WatchClient({ data, slug }: WatchClientProps) {
       }
       if (controller.signal.aborted) return;
 
+      setCachedStream(nextData.episode.origin, nextData.episode.uid, nextData);
       setCurrentData(nextData);
-      const nextHref = `/watch/${encodeURIComponent(uid)}?origin=${encodeURIComponent(episode.origin)}&slug=${encodeURIComponent(effectiveSlug)}`;
+      const nextHref = `/watch/${encodeURIComponent(uid)}?origin=${encodeURIComponent(nextData.episode.origin)}&slug=${encodeURIComponent(effectiveSlug)}`;
       window.history.replaceState(null, "", nextHref);
     } catch (error) {
       if ((error as { name?: string })?.name !== "AbortError") {
@@ -98,6 +113,7 @@ export default function WatchClient({ data, slug }: WatchClientProps) {
   useEffect(() => () => switchControllerRef.current?.abort(), []);
 
   useEffect(() => {
+    setCachedStream(episode.origin, episode.uid, currentData);
     const entry: HistoryItem = {
       slug: effectiveSlug,
       origin: episode.origin,
@@ -135,16 +151,17 @@ export default function WatchClient({ data, slug }: WatchClientProps) {
     };
   }, [episode, animeData, effectiveSlug]);
 
-  // Warm the next stream payload without navigating away from the watch page.
+  // Warm and store the next episode payload without navigating away.
   useEffect(() => {
     if (!nextEp) return;
     const timer = setTimeout(() => {
-      fetch(
-        `/api/watch/${encodeURIComponent(nextEp.uid)}?origin=${encodeURIComponent(episode.origin)}`
-      ).catch(() => {});
-    }, 2500);
+      void prefetchEpisodeStream(nextEp.uid, episode.origin, {
+        slug: effectiveSlug,
+        epNumber: nextEp.number,
+      });
+    }, 2000);
     return () => clearTimeout(timer);
-  }, [nextEp, episode.origin]);
+  }, [nextEp, episode.origin, effectiveSlug]);
 
   const handleEnded = () => {
     if (autoNext && nextEp) {
@@ -285,6 +302,14 @@ export default function WatchClient({ data, slug }: WatchClientProps) {
                   <button
                     key={ep._id}
                     type="button"
+                    onMouseEnter={() => {
+                      if (ep.uid !== episode.uid) {
+                        void prefetchEpisodeStream(ep.uid, episode.origin, {
+                          slug: effectiveSlug,
+                          epNumber: ep.number,
+                        });
+                      }
+                    }}
                     onClick={() => void switchEpisode(ep.uid)}
                     disabled={isSwitchingEpisode}
                     aria-pressed={isActive}

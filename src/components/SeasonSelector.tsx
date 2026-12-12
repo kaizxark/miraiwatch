@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import Link from "next/link";
 import { Layers } from "lucide-react";
 import type { SeasonNode } from "@/lib/anime-api";
+import { setAnimePreview } from "@/lib/client-anime-cache";
 
 interface SeasonSelectorProps {
   currentId: number;
@@ -26,6 +27,18 @@ export default function SeasonSelector({
       );
     } catch {
       // ignore storage errors
+    }
+    for (const node of [...seasons, ...relatedAnime]) {
+      if (!node?.id) continue;
+      setAnimePreview({
+        id: node.id,
+        title: node.title,
+        romaji: node.romaji,
+        poster: node.coverImage,
+        format: node.format,
+        episodes: node.episodes,
+        seasonYear: node.seasonYear,
+      });
     }
   }, [currentId, seasons, relatedAnime]);
 

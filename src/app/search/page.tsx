@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import {
   cleanEnglishTitle,
+  cleanSynopsis,
   getSearchAnimePage,
 } from "@/lib/anime-api";
 import SearchExperienceClient, {
@@ -35,7 +36,11 @@ export default async function SearchPage({
   const initialResults: SearchCardItem[] = pageData.items.map((item) => ({
     id: item.id,
     title: cleanEnglishTitle(item.title),
+    romaji: item.title.romaji,
     image: item.coverImage.extraLarge || item.coverImage.large,
+    bannerImage: item.bannerImage,
+    description: cleanSynopsis(item.description),
+    genres: item.genres,
     episodes: item.episodes,
     year: item.seasonYear,
     format: item.format,

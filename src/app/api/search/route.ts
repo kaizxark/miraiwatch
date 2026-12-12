@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { cleanEnglishTitle, getSearchAnimePage } from "@/lib/anime-api";
+import {
+  cleanEnglishTitle,
+  cleanSynopsis,
+  getSearchAnimePage,
+} from "@/lib/anime-api";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +20,9 @@ export async function GET(req: NextRequest) {
       title: cleanEnglishTitle(item.title),
       romaji: item.title.romaji,
       image: item.coverImage.extraLarge || item.coverImage.large,
+      bannerImage: item.bannerImage,
+      description: cleanSynopsis(item.description),
+      genres: item.genres,
       episodes: item.episodes,
       year: item.seasonYear,
       format: item.format,
@@ -26,7 +33,10 @@ export async function GET(req: NextRequest) {
       { results, hasNextPage: resultPage.hasNextPage, page },
       {
         headers: {
-          "Cache-Control": "no-store",
+          "Cache-Control":
+            results.length > 0
+              ? "public, s-maxage=900, stale-while-revalidate=3600"
+              : "no-store",
         },
       }
     );

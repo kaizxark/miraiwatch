@@ -1,6 +1,13 @@
+"use client";
+
 import Link from "next/link";
-import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { Play, Star } from "lucide-react";
+import {
+  prefetchAnimeEpisodes,
+  setAnimePreview,
+  type CachedAnimePreview,
+} from "@/lib/client-anime-cache";
 
 interface AnimeCardProps {
   title: string;
@@ -9,6 +16,7 @@ interface AnimeCardProps {
   score?: number | string | null;
   subtitle?: string;
   rank?: number;
+  preview?: CachedAnimePreview;
 }
 
 export default function AnimeCard({
@@ -18,10 +26,37 @@ export default function AnimeCard({
   score,
   subtitle,
   rank,
+  preview,
 }: AnimeCardProps) {
+  const router = useRouter();
+
+  const warmNavigation = () => {
+    if (preview) {
+      setAnimePreview(preview);
+      if (href.startsWith("/anime/id-")) {
+        void prefetchAnimeEpisodes({
+          anilistId: preview.id,
+          englishTitle: preview.title,
+          romajiTitle: preview.romaji || preview.title,
+          anilistSlug: `id-${preview.id}`,
+          year: preview.seasonYear,
+          expectedEpisodes: preview.episodes,
+          format: preview.format,
+        });
+      }
+    }
+    router.prefetch(href);
+  };
+
   return (
     <Link
       href={href}
+      prefetch={false}
+      onMouseEnter={warmNavigation}
+      onTouchStart={warmNavigation}
+      onClick={() => {
+        if (preview) setAnimePreview(preview);
+      }}
       className={`mw-card mw-reveal-item group relative flex flex-col w-full shrink-0 active:scale-[0.98] ${
         rank !== undefined ? "pl-5 sm:pl-6" : ""
       }`}
@@ -37,13 +72,13 @@ export default function AnimeCard({
         )}
         <div className="relative aspect-[2/3] w-full overflow-hidden rounded-2xl border border-white/[0.12] bg-white/[0.04] shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] transition-[border-color,box-shadow] duration-300 ease-out group-hover:border-white/30 group-hover:shadow-[0_18px_38px_-12px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.28)]">
           {image ? (
-                    <Image
-                      src={image}
-                      alt={title}
-                      fill
-                      sizes="(max-width: 639px) 136px, (max-width: 1023px) 162px, 180px"
-                      className="h-full w-full object-cover object-center transition-transform duration-500 ease-out group-hover:scale-[1.055]"
-                    />
+            <img
+              src={image}
+              alt={title}
+              loading="lazy"
+              decoding="async"
+              className="h-full w-full object-cover object-center transition-transform duration-500 ease-out group-hover:scale-[1.055]"
+            />
           ) : (
             <div className="flex h-full w-full items-center justify-center text-xs text-white/40">
               No Poster

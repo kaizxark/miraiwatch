@@ -2,9 +2,14 @@
 
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { Play, ChevronLeft, ChevronRight, Info, Sparkles } from "lucide-react";
 import type { AniListMedia } from "@/lib/anime-api";
+import {
+  prefetchAnimeEpisodes,
+  previewFromAniListMedia,
+  setAnimePreview,
+  setAnimePreviewsFromMedia,
+} from "@/lib/client-anime-cache";
 
 function cleanDesc(text: string | null) {
   if (!text) return "";
@@ -19,6 +24,12 @@ export default function HeroCarousel({ slides }: { slides: AniListMedia[] }) {
   const [idx, setIdx] = useState(0);
   const [expandedDescriptionId, setExpandedDescriptionId] = useState<number | null>(null);
   const touchStartX = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (slides.length > 0) {
+      setAnimePreviewsFromMedia(slides);
+    }
+  }, [slides]);
 
   useEffect(() => {
     if (
@@ -69,13 +80,12 @@ export default function HeroCarousel({ slides }: { slides: AniListMedia[] }) {
       <div className="hero-slide relative w-full">
         {desktopArt && (
           <div className="hero-art hero-art-desktop">
-            <Image
+            <img
               key={current.id}
               src={desktopArt}
               alt={title}
-              fill
-              priority={idx === 0}
-              sizes="100vw"
+              decoding="async"
+              fetchPriority={idx === 0 ? "high" : "auto"}
               className="mw-hero-image h-full w-full object-cover object-center"
             />
           </div>
@@ -83,13 +93,12 @@ export default function HeroCarousel({ slides }: { slides: AniListMedia[] }) {
 
         {mobileArt && (
           <div className="hero-art hero-art-mobile">
-            <Image
+            <img
               key={`mobile-${current.id}`}
               src={mobileArt}
               alt={title}
-              fill
-              priority={idx === 0}
-              sizes="(max-width: 767px) 100vw, 0px"
+              decoding="async"
+              fetchPriority={idx === 0 ? "high" : "auto"}
               className="mw-hero-image h-full w-full object-cover object-[50%_18%]"
             />
           </div>
@@ -133,6 +142,20 @@ export default function HeroCarousel({ slides }: { slides: AniListMedia[] }) {
             <div className="flex items-center gap-2.5 sm:gap-3 pt-1">
               <Link
                 href={`/anime/id-${current.id}`}
+                onMouseEnter={() => {
+                  const preview = previewFromAniListMedia(current);
+                  setAnimePreview(preview);
+                  void prefetchAnimeEpisodes({
+                    anilistId: preview.id,
+                    englishTitle: preview.title,
+                    romajiTitle: preview.romaji || preview.title,
+                    anilistSlug: `id-${preview.id}`,
+                    year: preview.seasonYear,
+                    expectedEpisodes: preview.episodes,
+                    format: preview.format,
+                  });
+                }}
+                onClick={() => setAnimePreview(previewFromAniListMedia(current))}
                 className="mw-interactive hero-cta flex-1 sm:flex-none"
               >
                 <Play className="h-4 w-4 fill-current" />
@@ -140,6 +163,7 @@ export default function HeroCarousel({ slides }: { slides: AniListMedia[] }) {
               </Link>
               <Link
                 href={`/anime/id-${current.id}`}
+                onClick={() => setAnimePreview(previewFromAniListMedia(current))}
                 className="mw-interactive hero-dl flex-1 sm:flex-none"
               >
                 <Info className="h-4 w-4" />

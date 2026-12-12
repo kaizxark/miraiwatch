@@ -4,15 +4,39 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Loader2, Search, Sparkles, X } from "lucide-react";
 import AnimeCard from "@/components/AnimeCard";
+import {
+  setAnimePreview,
+  type CachedAnimePreview,
+} from "@/lib/client-anime-cache";
 
 export interface SearchCardItem {
   id: number;
   title: string;
+  romaji?: string;
   image: string;
+  bannerImage?: string | null;
+  description?: string | null;
+  genres?: string[];
   episodes: number | null;
   year: number | null;
   format: string | null;
   score: string | null;
+}
+
+function toPreview(item: SearchCardItem): CachedAnimePreview {
+  return {
+    id: item.id,
+    title: item.title,
+    romaji: item.romaji,
+    poster: item.image,
+    bannerImage: item.bannerImage,
+    description: item.description,
+    score: item.score,
+    format: item.format,
+    episodes: item.episodes,
+    seasonYear: item.year,
+    genres: item.genres,
+  };
 }
 
 const GENRES = [
@@ -70,8 +94,11 @@ async function queryAniListDirect(
           id
           title { english romaji }
           coverImage { extraLarge large }
+          bannerImage
+          description(asHtml: false)
           episodes
           averageScore
+          genres
           seasonYear
           format
         }
@@ -102,19 +129,30 @@ async function queryAniListDirect(
       id: number;
       title: { english?: string | null; romaji: string };
       coverImage: { extraLarge?: string | null; large: string };
+      bannerImage?: string | null;
+      description?: string | null;
+      genres?: string[];
       episodes: number | null;
       averageScore: number | null;
       seasonYear: number | null;
       format: string | null;
-    }) => ({
-      id: m.id,
-      title: (m.title.english || m.title.romaji || "Untitled").trim(),
-      image: m.coverImage.extraLarge || m.coverImage.large,
-      episodes: m.episodes,
-      year: m.seasonYear,
-      format: m.format,
-      score: m.averageScore ? (m.averageScore / 10).toFixed(1) : null,
-    })
+    }) => {
+      const mapped: SearchCardItem = {
+        id: m.id,
+        title: (m.title.english || m.title.romaji || "Untitled").trim(),
+        romaji: m.title.romaji,
+        image: m.coverImage.extraLarge || m.coverImage.large,
+        bannerImage: m.bannerImage ?? null,
+        description: m.description ?? null,
+        genres: m.genres,
+        episodes: m.episodes,
+        year: m.seasonYear,
+        format: m.format,
+        score: m.averageScore ? (m.averageScore / 10).toFixed(1) : null,
+      };
+      setAnimePreview(toPreview(mapped));
+      return mapped;
+    }
   );
 
   return {
@@ -195,6 +233,9 @@ export default function SearchExperienceClient({
   // Seed cache with SSR payload if provided
   useEffect(() => {
     if (initialResults.length === 0) return;
+    for (const item of initialResults) {
+      setAnimePreview(toPreview(item));
+    }
     clientCache.set(getSearchCacheKey(initialQuery, initialGenre), {
       results: initialResults,
       page: 1,
@@ -562,6 +603,7 @@ export default function SearchExperienceClient({
                 image={item.image}
                 href={`/anime/id-${item.id}`}
                 score={item.score}
+                preview={toPreview(item)}
                 subtitle={
                   [
                     item.format,

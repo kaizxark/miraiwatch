@@ -1,9 +1,13 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import AnimeCard from "@/components/AnimeCard";
 import type { AniListMedia } from "@/lib/anime-api";
+import {
+  previewFromAniListMedia,
+  setAnimePreviewsFromMedia,
+} from "@/lib/client-anime-cache";
 
 interface HomeCardRowProps {
   title: string;
@@ -22,6 +26,12 @@ export default function HomeCardRow({
 }: HomeCardRowProps) {
   const scrollerRef = useRef<HTMLDivElement>(null);
   const [filter, setFilter] = useState<"ALL" | "TV" | "MOVIE" | "RELEASING">("ALL");
+
+  useEffect(() => {
+    if (items.length > 0) {
+      setAnimePreviewsFromMedia(items);
+    }
+  }, [items]);
 
   const filtered = filterable
     ? items.filter((item) => {
@@ -127,6 +137,7 @@ export default function HomeCardRow({
                 href={`/anime/id-${item.id}`}
                 score={score}
                 rank={ranked ? idx + 1 : undefined}
+                preview={previewFromAniListMedia(item)}
                 subtitle={
                   [
                     item.format,

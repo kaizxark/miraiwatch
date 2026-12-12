@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Bookmark, Check, Loader2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
@@ -25,36 +25,12 @@ export default function WatchlistButton({
   format,
   episodes,
 }: WatchlistButtonProps) {
-  const { user } = useAuth();
+  const { user, watchlistIds, watchlistLoaded, setWatchlistSaved } = useAuth();
   const router = useRouter();
-  const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [checked, setChecked] = useState(false);
 
-  useEffect(() => {
-    const supabase = createClient();
-    if (!supabase || !user) {
-      return;
-    }
-
-    let cancelled = false;
-    supabase
-      .from("watchlist")
-      .select("id")
-      .eq("user_id", user.id)
-      .eq("anime_id", animeId)
-      .maybeSingle()
-      .then(({ data }: { data: { id: string } | null }) => {
-        if (!cancelled) {
-          setSaved(Boolean(data));
-          setChecked(true);
-        }
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [user, animeId]);
+  const isSaved = Boolean(user && watchlistIds?.[animeId]);
+  const isChecked = user ? watchlistLoaded : true;
 
   const handleToggle = async () => {
     if (!user) {
@@ -67,13 +43,13 @@ export default function WatchlistButton({
 
     setBusy(true);
     try {
-      if (saved) {
+      if (isSaved) {
         await supabase
           .from("watchlist")
           .delete()
           .eq("user_id", user.id)
           .eq("anime_id", animeId);
-        setSaved(false);
+        setWatchlistSaved(animeId, false);
       } else {
         await supabase.from("watchlist").upsert(
           {
@@ -89,15 +65,12 @@ export default function WatchlistButton({
           },
           { onConflict: "user_id,anime_id" }
         );
-        setSaved(true);
+        setWatchlistSaved(animeId, true);
       }
     } finally {
       setBusy(false);
     }
   };
-
-  const isSaved = user ? saved : false;
-  const isChecked = user ? checked : true;
 
   return (
     <button

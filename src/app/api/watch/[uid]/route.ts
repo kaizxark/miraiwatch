@@ -9,6 +9,9 @@ export async function GET(
   const origin = req.nextUrl.searchParams.get("origin") || "";
   const slug = req.nextUrl.searchParams.get("slug") || undefined;
   const ep = req.nextUrl.searchParams.get("ep") || undefined;
+  const fresh = req.nextUrl.searchParams.get("fresh") === "1";
+  const preferZoko = req.nextUrl.searchParams.get("preferZoko") === "1";
+
   if (!uid || uid.length > 300 || !origin || origin.length > 120) {
     return NextResponse.json(
       { error: "Invalid episode parameters" },
@@ -16,13 +19,21 @@ export async function GET(
     );
   }
   try {
-    const data = await getEpisodeStream(uid, origin, { slug, epNumber: ep });
+    const data = await getEpisodeStream(uid, origin, {
+      slug,
+      epNumber: ep,
+      fresh,
+      preferZoko,
+    });
     if (!data) {
       return NextResponse.json({ error: "Episode not found" }, { status: 404 });
     }
     return NextResponse.json(data, {
       headers: {
-        "Cache-Control": "public, s-maxage=180, stale-while-revalidate=300",
+        "Cache-Control":
+          fresh || preferZoko
+            ? "no-store"
+            : "public, s-maxage=45, stale-while-revalidate=60",
       },
     });
   } catch (err) {

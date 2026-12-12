@@ -35,15 +35,37 @@ export function writeLocalHistoryEntry(entry: HistoryItem): HistoryItem[] {
   return next;
 }
 
+interface HistoryCacheEntry {
+  userId: string | null;
+  limit: number;
+  items: HistoryItem[];
+  expiresAt: number;
+}
+
+const HISTORY_CACHE_TTL_MS = 60 * 1000;
+let historyCache: HistoryCacheEntry | null = null;
+let inflightHistory: {
+  userId: string | null;
+  limit: number;
+  promise: Promise<HistoryItem[]>;
+} | null = null;
+
+export function invalidateWatchHistoryCache(): void {
+  historyCache = null;
+  inflightHistory = null;
+}
+
 export async function recordWatchHistory(entry: HistoryItem): Promise<void> {
   writeLocalHistoryEntry(entry);
+  invalidateWatchHistoryCache();
 
   const supabase = createClient();
   if (!supabase) return;
 
   const {
-    data: { user },
-  } = await supabase.auth.getUser();
+    data: { session },
+  } = await supabase.auth.getSession();
+  const user = session?.user;
   if (!user) return;
 
   await supabase.from("watch_history").upsert(
@@ -67,28 +89,69 @@ export async function fetchWatchHistory(limit = 12): Promise<HistoryItem[]> {
   if (!supabase) return local.slice(0, limit);
 
   const {
-    data: { user },
-  } = await supabase.auth.getUser();
+    data: { session },
+  } = await supabase.auth.getSession();
+  const user = session?.user;
   if (!user) return local.slice(0, limit);
 
-  const { data, error } = await supabase
-    .from("watch_history")
-    .select("*")
-    .eq("user_id", user.id)
-    .order("updated_at", { ascending: false })
-    .limit(limit);
+  const now = Date.now();
+  if (
+    historyCache &&
+    historyCache.userId === user.id &&
+    historyCache.limit >= limit &&
+    now < historyCache.expiresAt
+  ) {
+    return historyCache.items.slice(0, limit);
+  }
 
-  if (error || !data) return local.slice(0, limit);
+  if (
+    inflightHistory &&
+    inflightHistory.userId === user.id &&
+    inflightHistory.limit >= limit
+  ) {
+    const items = await inflightHistory.promise;
+    return items.slice(0, limit);
+  }
 
-  return (data as WatchHistoryRow[]).map((row) => ({
-    slug: row.slug,
-    origin: row.origin,
-    uid: row.uid,
-    episodeNumber: row.episode_number,
-    animeTitle: row.anime_title,
-    poster: row.poster ?? undefined,
-    updatedAt: new Date(row.updated_at).getTime(),
-  }));
+  const fetchLimit = Math.max(limit, 24);
+  const promise = (async () => {
+    const { data, error } = await supabase
+      .from("watch_history")
+      .select("*")
+      .eq("user_id", user.id)
+      .order("updated_at", { ascending: false })
+      .limit(fetchLimit);
+
+    if (error || !data) return local;
+
+    const mapped = (data as WatchHistoryRow[]).map((row) => ({
+      slug: row.slug,
+      origin: row.origin,
+      uid: row.uid,
+      episodeNumber: row.episode_number,
+      animeTitle: row.anime_title,
+      poster: row.poster ?? undefined,
+      updatedAt: new Date(row.updated_at).getTime(),
+    }));
+
+    historyCache = {
+      userId: user.id,
+      limit: fetchLimit,
+      items: mapped,
+      expiresAt: Date.now() + HISTORY_CACHE_TTL_MS,
+    };
+    return mapped;
+  })();
+
+  inflightHistory = { userId: user.id, limit: fetchLimit, promise };
+  try {
+    const items = await promise;
+    return items.slice(0, limit);
+  } finally {
+    if (inflightHistory?.promise === promise) {
+      inflightHistory = null;
+    }
+  }
 }
 
 export async function syncLocalHistoryToSupabase(userId: string): Promise<void> {
@@ -112,4 +175,5 @@ export async function syncLocalHistoryToSupabase(userId: string): Promise<void> 
   await supabase
     .from("watch_history")
     .upsert(rows, { onConflict: "user_id,origin", ignoreDuplicates: true });
+  invalidateWatchHistoryCache();
 }

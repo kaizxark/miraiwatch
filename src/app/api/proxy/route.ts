@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
+import { buildProxyUrl } from "@/lib/proxy-url";
 
 const ALLOWED_HOST_SUFFIXES = [
   ".animeparadise.moe",
@@ -83,9 +84,10 @@ function isAllowedUpstream(url: URL, sig: string | null): boolean {
 function rewriteM3u8(body: string, baseUrl: URL, ref?: string | null): string {
   const toProxy = (rawUri: string) => {
     const resolved = new URL(rawUri.trim(), baseUrl).toString();
-    const refPart = ref ? `&ref=${encodeURIComponent(ref)}` : "";
-    const sigPart = `&sig=${encodeURIComponent(signProxyUrl(resolved))}`;
-    return `/api/proxy?url=${encodeURIComponent(resolved)}${refPart}${sigPart}`;
+    return buildProxyUrl(resolved, {
+      ref,
+      sig: signProxyUrl(resolved),
+    });
   };
 
   return body
@@ -207,7 +209,7 @@ export async function GET(req: NextRequest) {
         headers: {
           "Content-Type": "application/vnd.apple.mpegurl",
           "Access-Control-Allow-Origin": "*",
-          "Cache-Control": "public, max-age=120",
+          "Cache-Control": "public, max-age=120, s-maxage=120, stale-while-revalidate=300",
         },
       });
     }
@@ -220,7 +222,7 @@ export async function GET(req: NextRequest) {
     const responseHeaders: Record<string, string> = {
       "Content-Type": isVtt ? "text/vtt; charset=utf-8" : contentType,
       "Access-Control-Allow-Origin": "*",
-      "Cache-Control": "public, max-age=86400",
+      "Cache-Control": "public, max-age=86400, s-maxage=86400",
     };
     const contentRange = upstream.headers.get("content-range");
     const acceptRanges = upstream.headers.get("accept-ranges");

@@ -12,6 +12,7 @@ import AsyncAnimeEpisodes from "@/components/AsyncAnimeEpisodes";
 import SeasonSelector from "@/components/SeasonSelector";
 import ExpandableDescription from "@/components/ExpandableDescription";
 import WatchlistButton from "@/components/WatchlistButton";
+import AnimeDetailHydrator from "@/components/AnimeDetailHydrator";
 
 export const revalidate = 1800;
 
@@ -42,6 +43,7 @@ export default async function AnimeDetailPage({
 
     return (
       <div className="mw-page-enter mw-stagger w-full space-y-8 sm:space-y-10 px-4 py-6 sm:px-6 sm:py-8 lg:px-10 xl:px-14">
+        <AnimeDetailHydrator media={media} />
         <section className="apple-glass relative overflow-hidden rounded-3xl p-5 sm:p-8">
           {backdrop && (
             <img

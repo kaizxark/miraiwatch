@@ -5,6 +5,14 @@ import { getSupabaseConfig } from "@/lib/supabase/config";
 export async function proxy(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
 
+  // Skip Supabase Auth roundtrip for anonymous visitors without a session cookie.
+  const hasSessionCookie = request.cookies
+    .getAll()
+    .some((c) => c.name.startsWith("sb-"));
+  if (!hasSessionCookie) {
+    return supabaseResponse;
+  }
+
   const { url, anonKey, isConfigured } = getSupabaseConfig();
   if (!isConfigured) {
     return supabaseResponse;
@@ -35,6 +43,6 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|webmanifest)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|sw\\.js|manifest\\.webmanifest|api/(?:proxy|episodes|watch|search|anime)|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|webmanifest)$).*)",
   ],
 };

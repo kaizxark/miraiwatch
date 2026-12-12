@@ -2,10 +2,12 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Play, Search } from "lucide-react";
 import type { AnimeEpisode } from "@/lib/anime-api";
 import { fetchWatchHistory } from "@/lib/supabase/history";
 import { useAuth } from "@/components/AuthProvider";
+import { prefetchEpisodeStream } from "@/lib/client-anime-cache";
 
 const CHUNK_SIZE = 50;
 
@@ -18,6 +20,7 @@ export default function EpisodeGridClient({
   animeId: string;
   animeSlug: string;
 }) {
+  const router = useRouter();
   const { user, loading } = useAuth();
   const [rangeIdx, setRangeIdx] = useState(0);
   const [epFilter, setEpFilter] = useState("");
@@ -112,10 +115,21 @@ export default function EpisodeGridClient({
         <div className="mw-reveal-grid grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
           {visible.map((ep) => {
             const isWatched = ep.uid === watchedUid;
+            const epHref = `/watch/${encodeURIComponent(ep.uid)}?origin=${encodeURIComponent(animeId)}&slug=${encodeURIComponent(animeSlug)}`;
+            const warmEpisode = () => {
+              void prefetchEpisodeStream(ep.uid, animeId, {
+                slug: animeSlug,
+                epNumber: ep.number,
+              });
+              router.prefetch(epHref);
+            };
             return (
               <Link
                 key={ep._id}
-                href={`/watch/${encodeURIComponent(ep.uid)}?origin=${encodeURIComponent(animeId)}&slug=${encodeURIComponent(animeSlug)}`}
+                href={epHref}
+                prefetch={false}
+                onMouseEnter={warmEpisode}
+                onTouchStart={warmEpisode}
                 className={`mw-reveal-item mw-interactive group flex items-center gap-3 overflow-hidden rounded-2xl p-2.5 transition active:scale-[0.99] ${
                   isWatched
                     ? "apple-glass-pill-active"

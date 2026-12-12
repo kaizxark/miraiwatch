@@ -4,6 +4,11 @@ import { useEffect, useState } from "react";
 import EpisodeGridClient from "@/components/EpisodeGridClient";
 import WatchResumeButton from "@/components/WatchResumeButton";
 import type { AnimeEpisode } from "@/lib/anime-api";
+import {
+  getCachedEpisodes,
+  prefetchAnimeEpisodes,
+  type CachedEpisodesPayload,
+} from "@/lib/client-anime-cache";
 
 interface AsyncAnimeEpisodesProps {
   anilistId: number;
@@ -15,12 +20,6 @@ interface AsyncAnimeEpisodesProps {
   format?: string | null;
 }
 
-interface EpisodesPayload {
-  origin: string;
-  slug: string;
-  episodes: AnimeEpisode[];
-}
-
 export default function AsyncAnimeEpisodes({
   anilistId,
   englishTitle,
@@ -30,60 +29,58 @@ export default function AsyncAnimeEpisodes({
   expectedEpisodes,
   format,
 }: AsyncAnimeEpisodesProps) {
-  const [data, setData] = useState<EpisodesPayload | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState<CachedEpisodesPayload | null>(() =>
+    typeof window !== "undefined" ? getCachedEpisodes(anilistSlug) : null
+  );
+  const [loading, setLoading] = useState<boolean>(() =>
+    typeof window !== "undefined" ? !getCachedEpisodes(anilistSlug) : true
+  );
 
   useEffect(() => {
-    const cacheKey = `mw_eps_v3_${anilistSlug}`;
-    try {
-      const cached = sessionStorage.getItem(cacheKey);
-      if (cached) {
-        const parsed: EpisodesPayload = JSON.parse(cached);
-        if (parsed?.episodes?.length > 0) {
-          setData(parsed);
-          setLoading(false);
-          return;
-        }
-      }
-    } catch {
-      // ignore storage errors
+    const cached = getCachedEpisodes(anilistSlug);
+    if (cached && cached.episodes.length > 0) {
+      const t = window.setTimeout(() => {
+        setData(cached);
+        setLoading(false);
+      }, 0);
+      return () => window.clearTimeout(t);
     }
 
-    const controller = new AbortController();
-    setLoading(true);
+    let cancelled = false;
+    const t = window.setTimeout(() => {
+      if (!cancelled) setLoading(true);
+    }, 0);
 
-    const params = new URLSearchParams({
-      title: englishTitle,
-      romaji: romajiTitle,
-      anilistId: String(anilistId),
-    });
-    if (year) params.set("year", String(year));
-    if (expectedEpisodes) params.set("episodes", String(expectedEpisodes));
-    if (format) params.set("format", format);
-
-    fetch(`/api/episodes?${params.toString()}`, { signal: controller.signal })
-      .then((res) => res.json())
-      .then((json: EpisodesPayload) => {
-        if (json?.episodes?.length > 0) {
-          try {
-            sessionStorage.setItem(cacheKey, JSON.stringify(json));
-          } catch {
-            // ignore quota errors
-          }
-        }
-        setData(json);
-      })
-      .catch((err) => {
-        if ((err as Error).name !== "AbortError") {
-          setData({ origin: "", slug: "", episodes: [] });
-        }
+    prefetchAnimeEpisodes({
+      anilistId,
+      englishTitle,
+      romajiTitle,
+      anilistSlug,
+      year,
+      expectedEpisodes,
+      format,
+    })
+      .then((res) => {
+        if (cancelled) return;
+        setData(res || { origin: "", slug: "", episodes: [] });
       })
       .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
+        if (!cancelled) setLoading(false);
       });
 
-    return () => controller.abort();
-  }, [anilistId, englishTitle, romajiTitle, anilistSlug, year, expectedEpisodes, format]);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(t);
+    };
+  }, [
+    anilistId,
+    englishTitle,
+    romajiTitle,
+    anilistSlug,
+    year,
+    expectedEpisodes,
+    format,
+  ]);
 
   if (loading) {
     return (
@@ -110,7 +107,7 @@ export default function AsyncAnimeEpisodes({
     );
   }
 
-  const episodes = data?.episodes || [];
+  const episodes: AnimeEpisode[] = data?.episodes || [];
   const origin = data?.origin || "";
   const firstEp = episodes[0];
 

@@ -5,6 +5,10 @@ import Link from "next/link";
 import { Sparkles, SlidersHorizontal } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import AnimeCard from "@/components/AnimeCard";
+import {
+  setAnimePreview,
+  type CachedAnimePreview,
+} from "@/lib/client-anime-cache";
 
 interface RecItem {
   id: number;
@@ -12,7 +16,10 @@ interface RecItem {
   image: string;
   score: string | null;
   subtitle: string;
+  preview: CachedAnimePreview;
 }
+
+const recMemoryCache = new Map<string, RecItem[]>();
 
 export default function PersonalizedForYou() {
   const { user, profile, loading } = useAuth();
@@ -20,6 +27,7 @@ export default function PersonalizedForYou() {
   const [loadedKey, setLoadedKey] = useState<string>("");
 
   const genres = profile?.favorite_genres ?? [];
+  const genresKey = genres.slice(0, 3).join(",");
   const displayName =
     profile?.display_name ||
     user?.user_metadata?.full_name ||
@@ -32,6 +40,35 @@ export default function PersonalizedForYou() {
       return;
     }
 
+    const memHit = recMemoryCache.get(genresKey);
+    if (memHit) {
+      const t = window.setTimeout(() => {
+        setItems(memHit);
+        setLoadedKey(genresKey);
+      }, 0);
+      return () => window.clearTimeout(t);
+    }
+
+    try {
+      const raw = sessionStorage.getItem(`mw_recs_${genresKey}`);
+      if (raw) {
+        const parsed = JSON.parse(raw) as RecItem[];
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          recMemoryCache.set(genresKey, parsed);
+          for (const it of parsed) {
+            if (it.preview) setAnimePreview(it.preview);
+          }
+          const t = window.setTimeout(() => {
+            setItems(parsed);
+            setLoadedKey(genresKey);
+          }, 0);
+          return () => window.clearTimeout(t);
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+
     const controller = new AbortController();
 
     const query = `
@@ -41,7 +78,10 @@ export default function PersonalizedForYou() {
             id
             title { english romaji }
             coverImage { extraLarge large }
+            bannerImage
+            description(asHtml: false)
             averageScore
+            genres
             format
             episodes
             seasonYear
@@ -64,34 +104,65 @@ export default function PersonalizedForYou() {
             id: number;
             title: { english?: string | null; romaji: string };
             coverImage: { extraLarge?: string; large: string };
+            bannerImage?: string | null;
+            description?: string | null;
             averageScore: number | null;
+            genres?: string[];
             format: string | null;
             episodes: number | null;
             seasonYear: number | null;
-          }) => ({
-            id: m.id,
-            title: (m.title.english || m.title.romaji || "Untitled").trim(),
-            image: m.coverImage.extraLarge || m.coverImage.large,
-            score: m.averageScore ? (m.averageScore / 10).toFixed(1) : null,
-            subtitle: [
-              m.format,
-              m.episodes ? `${m.episodes} eps` : null,
-              m.seasonYear,
-            ]
-              .filter(Boolean)
-              .join(" · "),
-          })
+          }) => {
+            const title = (m.title.english || m.title.romaji || "Untitled").trim();
+            const image = m.coverImage.extraLarge || m.coverImage.large;
+            const score = m.averageScore ? (m.averageScore / 10).toFixed(1) : null;
+            const preview: CachedAnimePreview = {
+              id: m.id,
+              title,
+              romaji: m.title.romaji,
+              poster: image,
+              bannerImage: m.bannerImage ?? null,
+              description: m.description ?? null,
+              score,
+              format: m.format,
+              episodes: m.episodes,
+              seasonYear: m.seasonYear,
+              genres: m.genres,
+            };
+            setAnimePreview(preview);
+            return {
+              id: m.id,
+              title,
+              image,
+              score,
+              preview,
+              subtitle: [
+                m.format,
+                m.episodes ? `${m.episodes} eps` : null,
+                m.seasonYear,
+              ]
+                .filter(Boolean)
+                .join(" · "),
+            };
+          }
         );
+        if (mapped.length > 0) {
+          recMemoryCache.set(genresKey, mapped);
+          try {
+            sessionStorage.setItem(`mw_recs_${genresKey}`, JSON.stringify(mapped));
+          } catch {
+            // ignore quota errors
+          }
+        }
         setItems(mapped);
-        setLoadedKey(genres.join(","));
+        setLoadedKey(genresKey);
       })
       .catch(() => {})
       .finally(() => {
-        if (!controller.signal.aborted) setLoadedKey(genres.join(","));
+        if (!controller.signal.aborted) setLoadedKey(genresKey);
       });
 
     return () => controller.abort();
-  }, [user, genres.join(",")]);
+  }, [user, genresKey, genres.length]);
 
   if (loading || !user) return null;
 
@@ -144,7 +215,7 @@ export default function PersonalizedForYou() {
         </Link>
       </div>
 
-      {loadedKey !== genres.join(",") && items.length === 0 ? (
+      {loadedKey !== genresKey && items.length === 0 ? (
         <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
           {[0, 1, 2, 3, 4, 5].map((i) => (
             <div
@@ -162,6 +233,7 @@ export default function PersonalizedForYou() {
                 image={item.image}
                 href={`/anime/id-${item.id}`}
                 score={item.score}
+                preview={item.preview}
                 subtitle={item.subtitle || undefined}
               />
             </div>
