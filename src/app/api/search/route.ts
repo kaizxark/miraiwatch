@@ -1,34 +1,29 @@
 import { NextRequest, NextResponse } from "next/server";
-import {
-  searchAniList,
-  getAnimeByGenre,
-  cleanEnglishTitle,
-} from "@/lib/anime-api";
+import { cleanEnglishTitle, getSearchAnimePage } from "@/lib/anime-api";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
   const q = req.nextUrl.searchParams.get("q")?.trim() || "";
   const genre = req.nextUrl.searchParams.get("genre")?.trim() || "";
-
-  if (!q && !genre) {
-    return NextResponse.json({ results: [] });
-  }
+  const rawPage = Number.parseInt(req.nextUrl.searchParams.get("page") || "1", 10);
+  const page = Number.isFinite(rawPage) ? Math.max(1, Math.min(100, rawPage)) : 1;
 
   try {
-    const items = genre ? await getAnimeByGenre(genre) : await searchAniList(q);
-    const results = items.map((m) => ({
-      id: m.id,
-      title: cleanEnglishTitle(m.title),
-      romaji: m.title.romaji,
-      image: m.coverImage.extraLarge || m.coverImage.large,
-      episodes: m.episodes,
-      year: m.seasonYear,
-      format: m.format,
-      score: m.averageScore ? (m.averageScore / 10).toFixed(1) : null,
+    const resultPage = await getSearchAnimePage({ q, genre, page });
+    const results = resultPage.items.map((item) => ({
+      id: item.id,
+      title: cleanEnglishTitle(item.title),
+      romaji: item.title.romaji,
+      image: item.coverImage.extraLarge || item.coverImage.large,
+      episodes: item.episodes,
+      year: item.seasonYear,
+      format: item.format,
+      score: item.averageScore ? (item.averageScore / 10).toFixed(1) : null,
     }));
+
     return NextResponse.json(
-      { results },
+      { results, hasNextPage: resultPage.hasNextPage, page },
       {
         headers: {
           "Cache-Control": "no-store",
@@ -38,7 +33,7 @@ export async function GET(req: NextRequest) {
   } catch (err) {
     console.error("Search error:", err);
     return NextResponse.json(
-      { results: [], error: "Search failed" },
+      { results: [], hasNextPage: false, page, error: "Search failed" },
       { status: 500 }
     );
   }

@@ -29,62 +29,79 @@ const GENRES = [
   "Thriller",
 ];
 
-const clientCache = new Map<string, SearchCardItem[]>();
+interface SearchPagePayload {
+  results: SearchCardItem[];
+  hasNextPage: boolean;
+}
+
+interface SearchCacheEntry extends SearchPagePayload {
+  page: number;
+}
+
+const clientCache = new Map<string, SearchCacheEntry>();
+
+function getSearchCacheKey(q: string, genre: string): string {
+  if (genre.trim()) return `genre:${genre.trim().toLowerCase()}`;
+  if (q.trim()) return `q:${q.trim().toLowerCase()}`;
+  return "trending";
+}
 
 async function queryAniListDirect(
   params: { q?: string; genre?: string },
-  signal: AbortSignal
-): Promise<SearchCardItem[]> {
-  const isGenre = Boolean(params.genre);
-  const query = isGenre
-    ? `
-      query ($genre: String) {
-        Page(page: 1, perPage: 24) {
-          media(type: ANIME, genre: $genre, sort: POPULARITY_DESC, isAdult: false) {
-            id
-            title { english romaji }
-            coverImage { extraLarge large }
-            episodes
-            averageScore
-            seasonYear
-            format
-          }
+  signal: AbortSignal,
+  page: number
+): Promise<SearchPagePayload> {
+  const sort = params.q
+    ? "POPULARITY_DESC"
+    : params.genre
+      ? "POPULARITY_DESC"
+      : "TRENDING_DESC";
+  const query = `
+    query ($page: Int!, $search: String, $genre: String) {
+      Page(page: $page, perPage: 24) {
+        pageInfo { hasNextPage }
+        media(
+          type: ANIME
+          search: $search
+          genre: $genre
+          sort: ${sort}
+          isAdult: false
+        ) {
+          id
+          title { english romaji }
+          coverImage { extraLarge large }
+          episodes
+          averageScore
+          seasonYear
+          format
         }
       }
-    `
-    : `
-      query ($search: String) {
-        Page(page: 1, perPage: 24) {
-          media(type: ANIME, search: $search, isAdult: false, sort: POPULARITY_DESC) {
-            id
-            title { english romaji }
-            coverImage { extraLarge large }
-            episodes
-            averageScore
-            seasonYear
-            format
-          }
-        }
-      }
-    `;
+    }
+  `;
 
   const res = await fetch("https://graphql.anilist.co", {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
     body: JSON.stringify({
       query,
-      variables: isGenre ? { genre: params.genre } : { search: params.q },
+      variables: {
+        page,
+        search: params.q || null,
+        genre: params.genre || null,
+      },
     }),
     signal,
   });
   if (!res.ok) throw new Error("AniList request failed");
   const json = await res.json();
-  const list = json?.data?.Page?.media ?? [];
-  return list.map(
+  const resultPage = json?.data?.Page;
+  if (!resultPage) throw new Error("AniList returned no search page");
+
+  const results = (resultPage.media ?? []).map(
     (m: {
       id: number;
       title: { english?: string | null; romaji: string };
-      coverImage: { extraLarge?: string; large: string };
+      coverImage: { extraLarge?: string | null; large: string };
       episodes: number | null;
       averageScore: number | null;
       seasonYear: number | null;
@@ -99,16 +116,48 @@ async function queryAniListDirect(
       score: m.averageScore ? (m.averageScore / 10).toFixed(1) : null,
     })
   );
+
+  return {
+    results,
+    hasNextPage: Boolean(resultPage.pageInfo?.hasNextPage),
+  };
+}
+
+async function querySearchPage(
+  params: { q?: string; genre?: string },
+  signal: AbortSignal,
+  page: number
+): Promise<SearchPagePayload> {
+  try {
+    return await queryAniListDirect(params, signal, page);
+  } catch (err) {
+    if ((err as Error).name === "AbortError") throw err;
+
+    const query = new URLSearchParams({ page: String(page) });
+    if (params.q) query.set("q", params.q);
+    if (params.genre) query.set("genre", params.genre);
+    const res = await fetch(`/api/search?${query.toString()}`, { signal });
+    if (!res.ok) throw new Error("API search failed");
+    const data = await res.json();
+    return {
+      results: Array.isArray(data.results) ? data.results : [],
+      hasNextPage: Boolean(data.hasNextPage),
+    };
+  }
 }
 
 export default function SearchExperienceClient({
   initialQuery = "",
   initialGenre = "",
   initialResults = [],
+  initialHasNextPage = false,
+  initialError = false,
 }: {
   initialQuery?: string;
   initialGenre?: string;
   initialResults?: SearchCardItem[];
+  initialHasNextPage?: boolean;
+  initialError?: boolean;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -121,14 +170,24 @@ export default function SearchExperienceClient({
   const [activeGenre, setActiveGenre] = useState(urlGenre);
   const [results, setResults] = useState<SearchCardItem[]>(initialResults);
   const [loading, setLoading] = useState(
-    initialResults.length === 0 && Boolean(urlQuery || urlGenre)
+    initialResults.length === 0 && Boolean(urlQuery || urlGenre) && !initialError
   );
-  const [hasError, setHasError] = useState(false);
+  const [hasError, setHasError] = useState(initialError);
+  const [hasNextPage, setHasNextPage] = useState(initialHasNextPage);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [loadMoreError, setLoadMoreError] = useState(false);
 
   const inputRef = useRef<HTMLInputElement>(null);
+  const sentinelRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const requestIdRef = useRef(0);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const activeSearchRef = useRef({ q: urlQuery, genre: urlGenre });
+  const activeSearchKeyRef = useRef(getSearchCacheKey(urlQuery, urlGenre));
+  const currentPageRef = useRef(1);
+  const hasNextPageRef = useRef(initialHasNextPage);
+  const loadingMoreRef = useRef(false);
+  const loadMoreErrorRef = useRef(false);
   const lastHandledSigRef = useRef<string | null>(
     initialResults.length > 0 ? `${urlQuery}::${urlGenre}` : null
   );
@@ -136,12 +195,12 @@ export default function SearchExperienceClient({
   // Seed cache with SSR payload if provided
   useEffect(() => {
     if (initialResults.length === 0) return;
-    if (initialGenre) {
-      clientCache.set(`genre:${initialGenre.toLowerCase()}`, initialResults);
-    } else if (initialQuery) {
-      clientCache.set(`q:${initialQuery.toLowerCase()}`, initialResults);
-    }
-  }, [initialGenre, initialQuery, initialResults]);
+    clientCache.set(getSearchCacheKey(initialQuery, initialGenre), {
+      results: initialResults,
+      page: 1,
+      hasNextPage: initialHasNextPage,
+    });
+  }, [initialGenre, initialHasNextPage, initialQuery, initialResults]);
 
   const executeSearch = useCallback(
     async (opts: {
@@ -161,9 +220,19 @@ export default function SearchExperienceClient({
 
       const reqId = ++requestIdRef.current;
       setHasError(false);
+      setLoadMoreError(false);
+      loadMoreErrorRef.current = false;
+      loadingMoreRef.current = false;
+      setLoadingMore(false);
+      hasNextPageRef.current = false;
+      setHasNextPage(false);
+      currentPageRef.current = 0;
 
       const sig = nextGenre ? `::${nextGenre}` : `${nextQ}::`;
       lastHandledSigRef.current = sig;
+      const cacheKey = getSearchCacheKey(nextQ, nextGenre);
+      activeSearchRef.current = { q: nextQ, genre: nextGenre };
+      activeSearchKeyRef.current = cacheKey;
 
       if (opts.syncUrl !== false) {
         const nextUrl = nextGenre
@@ -174,14 +243,6 @@ export default function SearchExperienceClient({
         window.history.replaceState(null, "", nextUrl);
       }
 
-      if (!nextQ && !nextGenre) {
-        setActiveQuery("");
-        setActiveGenre("");
-        setResults([]);
-        setLoading(false);
-        return;
-      }
-
       if (nextGenre) {
         setActiveGenre(nextGenre);
         setActiveQuery("");
@@ -190,16 +251,16 @@ export default function SearchExperienceClient({
         setActiveGenre("");
       }
 
-      const cacheKey = nextGenre
-        ? `genre:${nextGenre.toLowerCase()}`
-        : `q:${nextQ.toLowerCase()}`;
       const cached = clientCache.get(cacheKey);
       if (cached) {
-        if (opts.autoRedirect && cached.length > 0) {
-          router.replace(`/anime/id-${cached[0].id}`);
+        if (opts.autoRedirect && cached.results.length > 0) {
+          router.replace(`/anime/id-${cached.results[0].id}`);
           return;
         }
-        setResults(cached);
+        setResults(cached.results);
+        currentPageRef.current = cached.page;
+        hasNextPageRef.current = cached.hasNextPage;
+        setHasNextPage(cached.hasNextPage);
         setLoading(false);
         return;
       }
@@ -212,38 +273,32 @@ export default function SearchExperienceClient({
       abortRef.current = controller;
 
       try {
-        let items: SearchCardItem[];
-        try {
-          items = await queryAniListDirect(
-            nextGenre ? { genre: nextGenre } : { q: nextQ },
-            controller.signal
-          );
-        } catch (err) {
-          if ((err as Error).name === "AbortError") throw err;
-          const apiUrl = nextGenre
-            ? `/api/search?genre=${encodeURIComponent(nextGenre)}`
-            : `/api/search?q=${encodeURIComponent(nextQ)}`;
-          const res = await fetch(apiUrl, {
-            signal: controller.signal,
-          });
-          if (!res.ok) throw new Error("API search failed");
-          const data = await res.json();
-          items = data.results || [];
-        }
+        const pageData = await querySearchPage(
+          { q: nextQ, genre: nextGenre },
+          controller.signal,
+          1
+        );
 
         if (requestIdRef.current !== reqId) return;
-        if (items.length > 0) {
-          clientCache.set(cacheKey, items);
-          if (opts.autoRedirect) {
-            router.replace(`/anime/id-${items[0].id}`);
-            return;
-          }
+        clientCache.set(cacheKey, {
+          ...pageData,
+          page: 1,
+        });
+        currentPageRef.current = 1;
+        hasNextPageRef.current = pageData.hasNextPage;
+        setHasNextPage(pageData.hasNextPage);
+
+        if (opts.autoRedirect && pageData.results.length > 0) {
+          router.replace(`/anime/id-${pageData.results[0].id}`);
+          return;
         }
-        setResults(items);
+        setResults(pageData.results);
       } catch (err) {
         if ((err as Error).name === "AbortError") return;
         if (requestIdRef.current !== reqId) return;
         setResults([]);
+        hasNextPageRef.current = false;
+        setHasNextPage(false);
         setHasError(true);
       } finally {
         if (requestIdRef.current === reqId) {
@@ -253,6 +308,84 @@ export default function SearchExperienceClient({
     },
     [router]
   );
+
+  const loadMore = useCallback(async () => {
+    if (
+      !hasNextPageRef.current ||
+      loadingMoreRef.current ||
+      loadMoreErrorRef.current
+    ) {
+      return;
+    }
+
+    const reqId = requestIdRef.current;
+    const cacheKey = activeSearchKeyRef.current;
+    const params = activeSearchRef.current;
+    const nextPage = currentPageRef.current + 1;
+    const controller = new AbortController();
+    abortRef.current = controller;
+    loadingMoreRef.current = true;
+    setLoadingMore(true);
+    setLoadMoreError(false);
+
+    try {
+      const pageData = await querySearchPage(params, controller.signal, nextPage);
+      if (
+        requestIdRef.current !== reqId ||
+        activeSearchKeyRef.current !== cacheKey
+      ) {
+        return;
+      }
+
+      currentPageRef.current = nextPage;
+      hasNextPageRef.current = pageData.hasNextPage;
+      setHasNextPage(pageData.hasNextPage);
+      setResults((previous) => {
+        const seen = new Set(previous.map((item) => item.id));
+        const nextItems = pageData.results.filter((item) => !seen.has(item.id));
+        const merged = [...previous, ...nextItems];
+        clientCache.set(cacheKey, {
+          results: merged,
+          page: nextPage,
+          hasNextPage: pageData.hasNextPage,
+        });
+        return merged;
+      });
+    } catch (err) {
+      if ((err as Error).name === "AbortError") return;
+      if (requestIdRef.current !== reqId) return;
+      loadMoreErrorRef.current = true;
+      setLoadMoreError(true);
+    } finally {
+      if (requestIdRef.current === reqId) {
+        loadingMoreRef.current = false;
+        setLoadingMore(false);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    const sentinel = sentinelRef.current;
+    if (
+      !sentinel ||
+      !hasNextPage ||
+      loading ||
+      loadingMore ||
+      loadMoreError ||
+      typeof IntersectionObserver === "undefined"
+    ) {
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) void loadMore();
+      },
+      { rootMargin: "500px 0px" }
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [hasNextPage, loadMore, loading, loadingMore, loadMoreError, results.length]);
 
   // Sync with external URL changes (e.g. Navbar Browse link, Home genre pills, browser back/forward)
   useEffect(() => {
@@ -288,8 +421,6 @@ export default function SearchExperienceClient({
       }
       return;
     }
-
-    if (trimmed.length < 2) return;
 
     debounceRef.current = setTimeout(() => {
       void executeSearch({ q: trimmed });
@@ -368,7 +499,7 @@ export default function SearchExperienceClient({
               ? `${activeGenre} Anime`
               : activeQuery
                 ? `Results for "${activeQuery}"`
-                : "Browse Anime"}
+                : "Trending Anime"}
           </h1>
         </div>
         {!loading && results.length > 0 && (
@@ -416,32 +547,59 @@ export default function SearchExperienceClient({
         <div className="apple-glass rounded-2xl p-10 sm:p-12 text-center text-sm text-white/60">
           {activeQuery
             ? `No anime found matching "${activeQuery}". Try a different English or Romaji title.`
-            : "Type at least 2 characters above or pick a genre to browse."}
+            : "No anime are available right now. Try a genre or search for a title."}
         </div>
       ) : (
-        <div
-          key={`${activeGenre}:${activeQuery}`}
-          className="mw-reveal-grid grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8"
-        >
-          {results.map((item) => (
-            <AnimeCard
-              key={item.id}
-              title={item.title}
-              image={item.image}
-              href={`/anime/id-${item.id}`}
-              score={item.score}
-              subtitle={
-                [
-                  item.format,
-                  item.episodes ? `${item.episodes} eps` : null,
-                  item.year,
-                ]
-                  .filter(Boolean)
-                  .join(" · ") || undefined
-              }
-            />
-          ))}
-        </div>
+        <>
+          <div
+            key={`${activeGenre}:${activeQuery}`}
+            className="mw-reveal-grid grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8"
+          >
+            {results.map((item) => (
+              <AnimeCard
+                key={item.id}
+                title={item.title}
+                image={item.image}
+                href={`/anime/id-${item.id}`}
+                score={item.score}
+                subtitle={
+                  [
+                    item.format,
+                    item.episodes ? `${item.episodes} eps` : null,
+                    item.year,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ") || undefined
+                }
+              />
+            ))}
+          </div>
+
+          <div ref={sentinelRef} className="flex min-h-12 justify-center py-5">
+            {loadingMore ? (
+              <span role="status" className="inline-flex items-center gap-2 text-xs text-white/55">
+                <Loader2 className="h-4 w-4 animate-spin text-[#7dd3fc]" />
+                Loading more anime
+              </span>
+            ) : loadMoreError ? (
+              <button
+                type="button"
+                onClick={() => {
+                  loadMoreErrorRef.current = false;
+                  setLoadMoreError(false);
+                  void loadMore();
+                }}
+                className="apple-glass-pill rounded-full px-4 py-2 text-xs font-semibold text-white/75 transition hover:text-white"
+              >
+                Couldn&apos;t load more. Try again
+              </button>
+            ) : hasNextPage ? (
+              <span className="sr-only">More anime load as you scroll.</span>
+            ) : (
+              <span className="text-xs text-white/40">You&apos;re all caught up</span>
+            )}
+          </div>
+        </>
       )}
     </div>
   );

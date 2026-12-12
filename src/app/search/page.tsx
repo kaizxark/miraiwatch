@@ -1,9 +1,8 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import {
-  searchAniList,
-  getAnimeByGenre,
   cleanEnglishTitle,
+  getSearchAnimePage,
 } from "@/lib/anime-api";
 import SearchExperienceClient, {
   type SearchCardItem,
@@ -20,24 +19,27 @@ export default async function SearchPage({
   const query = q.trim();
   const activeGenre = genre.trim();
 
-  const rawItems = activeGenre
-    ? await getAnimeByGenre(activeGenre)
-    : query
-      ? await searchAniList(query)
-      : [];
-
-  if (auto === "1" && !activeGenre && rawItems.length > 0) {
-    redirect(`/anime/id-${rawItems[0].id}`);
+  let pageData: Awaited<ReturnType<typeof getSearchAnimePage>>;
+  let initialError = false;
+  try {
+    pageData = await getSearchAnimePage({ q: query, genre: activeGenre, page: 1 });
+  } catch {
+    pageData = { items: [], hasNextPage: false };
+    initialError = true;
   }
 
-  const initialResults: SearchCardItem[] = rawItems.map((m) => ({
-    id: m.id,
-    title: cleanEnglishTitle(m.title),
-    image: m.coverImage.extraLarge || m.coverImage.large,
-    episodes: m.episodes,
-    year: m.seasonYear,
-    format: m.format,
-    score: m.averageScore ? (m.averageScore / 10).toFixed(1) : null,
+  if (auto === "1" && !activeGenre && pageData.items.length > 0) {
+    redirect(`/anime/id-${pageData.items[0].id}`);
+  }
+
+  const initialResults: SearchCardItem[] = pageData.items.map((item) => ({
+    id: item.id,
+    title: cleanEnglishTitle(item.title),
+    image: item.coverImage.extraLarge || item.coverImage.large,
+    episodes: item.episodes,
+    year: item.seasonYear,
+    format: item.format,
+    score: item.averageScore ? (item.averageScore / 10).toFixed(1) : null,
   }));
 
   return (
@@ -46,6 +48,8 @@ export default async function SearchPage({
         initialQuery={activeGenre ? "" : query}
         initialGenre={activeGenre}
         initialResults={initialResults}
+        initialHasNextPage={pageData.hasNextPage}
+        initialError={initialError}
       />
     </Suspense>
   );

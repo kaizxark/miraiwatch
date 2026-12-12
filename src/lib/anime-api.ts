@@ -391,6 +391,77 @@ export async function searchAniList(q: string): Promise<AniListMedia[]> {
   });
 }
 
+export async function getSearchAnimePage({
+  q = "",
+  genre = "",
+  page = 1,
+}: {
+  q?: string;
+  genre?: string;
+  page?: number;
+} = {}): Promise<{ items: AniListMedia[]; hasNextPage: boolean }> {
+  const cleanQuery = q.trim();
+  const cleanGenre = genre.trim();
+  const currentPage = Number.isFinite(page)
+    ? Math.max(1, Math.min(100, Math.floor(page)))
+    : 1;
+  const mode = cleanGenre
+    ? `genre:${cleanGenre.toLowerCase()}`
+    : cleanQuery
+      ? `q:${cleanQuery.toLowerCase()}`
+      : "trending";
+
+  return cachedFetch(`search_page:${mode}:${currentPage}`, 15 * 60 * 1000, async () => {
+    const sort = cleanQuery ? "POPULARITY_DESC" : cleanGenre ? "POPULARITY_DESC" : "TRENDING_DESC";
+    const query = `
+      query ($page: Int!, $search: String, $genre: String) {
+        Page(page: $page, perPage: 24) {
+          pageInfo { hasNextPage }
+          media(
+            type: ANIME
+            search: $search
+            genre: $genre
+            isAdult: false
+            sort: ${sort}
+          ) {
+            id
+            title { romaji english }
+            coverImage { extraLarge large }
+            episodes
+            averageScore
+            seasonYear
+            format
+          }
+        }
+      }
+    `;
+
+    const res = await fetch("https://graphql.anilist.co", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({
+        query,
+        variables: {
+          page: currentPage,
+          search: cleanQuery || null,
+          genre: cleanGenre || null,
+        },
+      }),
+      next: { revalidate: 900 },
+      signal: AbortSignal.timeout(7000),
+    });
+    if (!res.ok) throw new Error(`AniList search failed: ${res.status}`);
+
+    const json = await res.json();
+    const resultPage = json?.data?.Page;
+    if (!resultPage) throw new Error("AniList returned no search page");
+    return {
+      items: resultPage.media ?? [],
+      hasNextPage: Boolean(resultPage.pageInfo?.hasNextPage),
+    };
+  });
+}
+
 interface RawRelationNode {
   id: number;
   type: string;
