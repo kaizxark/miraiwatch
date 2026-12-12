@@ -20,5 +20,12 @@
       "binding": "CACHE_KV",
       "id": "8519ae9b76c0440c8c8f9e7b1684c293"
     }
+  ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "miraiwatch-comments",
+      "database_id": "ecadde2b-a55d-4f44-8f50-0c381c646ff1"
+    }
   ]
 }

@@ -6,6 +6,7 @@ import Navbar from "@/components/Navbar";
 import NavigationProgress from "@/components/NavigationProgress";
 import MiraiLogo from "@/components/MiraiLogo";
 import { AuthProvider } from "@/components/AuthProvider";
+import { GlobalPlayerProvider } from "@/components/GlobalPlayerProvider";
 import BottomPillNav from "@/components/BottomPillNav";
 import FocusModalityGuard from "@/components/FocusModalityGuard";
 
@@ -71,35 +72,37 @@ export default function RootLayout({
     >
       <body className="min-h-full flex flex-col bg-[#05070c] text-[#f8fafc] selection:bg-white/25 selection:text-[#f8fafc]">
         <AuthProvider>
-          <FocusModalityGuard />
-          <Suspense fallback={null}>
-            <NavigationProgress />
-          </Suspense>
-          <Navbar />
-          <main className="flex-1 w-full">{children}</main>
-          <footer className="mt-14 border-t border-white/[0.08] bg-white/[0.02] backdrop-blur-xl w-full pb-24">
-            <div className="flex w-full flex-col items-center justify-between gap-4 px-4 py-7 text-xs text-[#94a3b8] sm:flex-row sm:px-6 lg:px-10 xl:px-14">
-              <div className="flex flex-wrap items-center justify-center gap-2.5">
-                <MiraiLogo className="h-6 w-6 shrink-0" />
-                <span className="font-serif-brand text-base font-semibold tracking-tight">
-                  <span className="text-[#f8fafc]">Mirai</span>
-                  <span className="italic text-[#38bdf8]">Watch</span>
-                </span>
+          <GlobalPlayerProvider>
+            <FocusModalityGuard />
+            <Suspense fallback={null}>
+              <NavigationProgress />
+            </Suspense>
+            <Navbar />
+            <main className="flex-1 w-full">{children}</main>
+            <footer className="mt-14 border-t border-white/[0.08] bg-white/[0.02] backdrop-blur-xl w-full pb-24">
+              <div className="flex w-full flex-col items-center justify-between gap-4 px-4 py-7 text-xs text-[#94a3b8] sm:flex-row sm:px-6 lg:px-10 xl:px-14">
+                <div className="flex flex-wrap items-center justify-center gap-2.5">
+                  <MiraiLogo className="h-6 w-6 shrink-0" />
+                  <span className="font-serif-brand text-base font-semibold tracking-tight">
+                    <span className="text-[#f8fafc]">Mirai</span>
+                    <span className="italic text-[#38bdf8]">Watch</span>
+                  </span>
+                </div>
+                <a
+                  href="https://shaik0.netlify.app"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mw-interactive inline-flex items-center gap-1 font-medium text-white/60 transition hover:text-white"
+                >
+                  Built with <span aria-label="love">❤️</span> by{" "}
+                  <span className="font-semibold text-[#f8fafc] underline decoration-white/30 underline-offset-4 hover:decoration-white/70">
+                    Ehtesham
+                  </span>
+                </a>
               </div>
-              <a
-                href="https://shaik0.netlify.app"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="mw-interactive inline-flex items-center gap-1 font-medium text-white/60 transition hover:text-white"
-              >
-                Built with <span aria-label="love">❤️</span> by{" "}
-                <span className="font-semibold text-[#f8fafc] underline decoration-white/30 underline-offset-4 hover:decoration-white/70">
-                  Ehtesham
-                </span>
-              </a>
-            </div>
-          </footer>
-          <BottomPillNav />
+            </footer>
+            <BottomPillNav />
+          </GlobalPlayerProvider>
         </AuthProvider>
       </body>
     </html>

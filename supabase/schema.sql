@@ -132,3 +132,44 @@ create policy "Users can update their own watchlist"
 create policy "Users can delete from their own watchlist"
   on public.watchlist for delete
   using (auth.uid() = user_id);
+
+-- 4. Public Anime & Episode Comments (live deployment backed by Cloudflare D1; SQL reference)
+create table if not exists public.comments (
+  id text primary key,
+  anime_key text not null,
+  anime_title text,
+  episode_number text not null default '',
+  parent_id text references public.comments(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  author_name text not null,
+  author_avatar text,
+  body text not null check (char_length(body) between 1 and 1000),
+  likes_count integer not null default 0,
+  replies_count integer not null default 0,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists comments_anime_ep_created_idx
+  on public.comments (anime_key, episode_number, parent_id, created_at desc);
+
+create table if not exists public.comment_likes (
+  comment_id text not null references public.comments(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (comment_id, user_id)
+);
+
+alter table public.comments enable row level security;
+alter table public.comment_likes enable row level security;
+
+create policy "Anyone can view comments"
+  on public.comments for select
+  using (true);
+
+create policy "Authenticated users can insert comments"
+  on public.comments for insert
+  with check (auth.uid() = user_id);
+
+create policy "Users can delete their own comments"
+  on public.comments for delete
+  using (auth.uid() = user_id);

@@ -6,12 +6,17 @@ import {
   getAnimePreview,
   getCachedEpisodes,
 } from "@/lib/client-anime-cache";
+import { useGlobalPlayer } from "@/components/GlobalPlayerProvider";
 
 export default function WatchLoading() {
   const params = useParams<{ uid: string }>();
   const searchParams = useSearchParams();
+  const { session } = useGlobalPlayer();
   const uid = params?.uid ? decodeURIComponent(params.uid) : "";
   const slug = searchParams.get("slug") || "";
+  const isAlreadyPlayingThis = Boolean(
+    session?.data?.episode?.uid && session.data.episode.uid === uid
+  );
 
   const preview =
     typeof window !== "undefined" && slug ? getAnimePreview(slug) : null;
@@ -25,23 +30,30 @@ export default function WatchLoading() {
     <div className="mw-page-enter w-full px-3.5 py-4 sm:px-6 sm:py-6 lg:px-10 xl:px-14">
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         <div className="space-y-4 lg:col-span-8 xl:col-span-9 min-w-0">
-          <div className="apple-glass relative aspect-video w-full overflow-hidden rounded-2xl flex items-center justify-center bg-black">
-            {poster && (
-              <img
-                src={poster}
-                alt=""
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-25 blur-md"
-              />
+          <div
+            id="mw-watch-player-slot"
+            className="mw-watch-slot apple-glass relative aspect-video w-full overflow-hidden rounded-2xl flex items-center justify-center bg-black"
+          >
+            {!isAlreadyPlayingThis && (
+              <>
+                {poster && (
+                  <img
+                    src={poster}
+                    alt=""
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-25 blur-md"
+                  />
+                )}
+                <div className="relative z-10 flex flex-col items-center gap-3">
+                  <Loader2 className="h-9 w-9 animate-spin text-[#7dd3fc]" />
+                  <span className="text-xs font-medium text-white/75">
+                    {activeEp
+                      ? `Loading Episode ${activeEp.number}...`
+                      : "Loading episode stream..."}
+                  </span>
+                </div>
+              </>
             )}
-            <div className="relative z-10 flex flex-col items-center gap-3">
-              <Loader2 className="h-9 w-9 animate-spin text-[#7dd3fc]" />
-              <span className="text-xs font-medium text-white/75">
-                {activeEp
-                  ? `Loading Episode ${activeEp.number}...`
-                  : "Loading episode stream..."}
-              </span>
-            </div>
           </div>
 
           <div className="apple-glass rounded-2xl p-4">

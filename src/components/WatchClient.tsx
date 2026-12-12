@@ -1,18 +1,23 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, ListVideo, Search } from "lucide-react";
-import HlsPlayer from "@/components/HlsPlayer";
+import {
+  ChevronLeft,
+  ChevronRight,
+  ListVideo,
+  Minimize2,
+  Search,
+  SlidersHorizontal,
+  Subtitles,
+} from "lucide-react";
+import AnimeComments from "@/components/AnimeComments";
 import DownloadActions from "@/components/DownloadActions";
 import SeasonSelector from "@/components/SeasonSelector";
+import { useGlobalPlayer } from "@/components/GlobalPlayerProvider";
 import type { EpisodeStreamPayload, SeasonNode } from "@/lib/anime-api";
-import { recordWatchHistory, type HistoryItem } from "@/lib/supabase/history";
-import {
-  getCachedStream,
-  prefetchEpisodeStream,
-  setCachedStream,
-} from "@/lib/client-anime-cache";
+import { getCanonicalAnimeKey } from "@/lib/anime-key";
+import { prefetchEpisodeStream } from "@/lib/client-anime-cache";
 
 interface WatchClientProps {
   data: EpisodeStreamPayload;
@@ -20,113 +25,46 @@ interface WatchClientProps {
 }
 
 export default function WatchClient({ data, slug }: WatchClientProps) {
-  const [currentData, setCurrentData] = useState(data);
+  const {
+    session,
+    autoNext,
+    setAutoNext,
+    isSwitchingEpisode,
+    switchError,
+    levels,
+    currentLevel,
+    activeSub,
+    setQualityLevel,
+    setActiveSub,
+    openWatchSession,
+    switchEpisode,
+    minimizePlayer,
+  } = useGlobalPlayer();
+
+  const [sessionBound, setSessionBound] = useState(false);
+  const currentData = sessionBound && session?.data ? session.data : data;
   const { episode, episodeList, animeData } = currentData;
-  const [autoNext, setAutoNext] = useState(true);
+
   const [epSearch, setEpSearch] = useState("");
-  const [isSwitchingEpisode, setIsSwitchingEpisode] = useState(false);
-  const [switchError, setSwitchError] = useState<string | null>(null);
   const [seasonData, setSeasonData] = useState<{
     currentId: number;
     seasons: SeasonNode[];
   } | null>(null);
-  const switchControllerRef = useRef<AbortController | null>(null);
-
-  const rawIdx = episodeList.findIndex((e) => e.uid === episode.uid);
-  const currentIdx =
-    rawIdx >= 0
-      ? rawIdx
-      : episodeList.findIndex(
-          (e) => String(e.number).trim() === String(episode.number).trim()
-        );
-  const prevEp = currentIdx > 0 ? episodeList[currentIdx - 1] : null;
-  const nextEp =
-    currentIdx >= 0 && currentIdx < episodeList.length - 1
-      ? episodeList[currentIdx + 1]
-      : null;
 
   const effectiveSlug = slug || animeData?.link || "";
-
-  const filteredEpisodes = useMemo(() => {
-    const q = epSearch.trim().toLowerCase();
-    if (!q) return episodeList;
-    return episodeList.filter(
-      (ep) =>
-        ep.number.toLowerCase().includes(q) ||
-        (ep.title && ep.title.toLowerCase().includes(q))
-    );
-  }, [episodeList, epSearch]);
-
-  const switchEpisode = useCallback(async (uid: string) => {
-    if (uid === episode.uid || isSwitchingEpisode) return;
-
-    const cached = getCachedStream(episode.origin, uid);
-    if (cached?.episode?.streamUrl) {
-      setSwitchError(null);
-      setCurrentData(cached);
-      const nextHref = `/watch/${encodeURIComponent(uid)}?origin=${encodeURIComponent(cached.episode.origin)}&slug=${encodeURIComponent(effectiveSlug)}`;
-      window.history.replaceState(null, "", nextHref);
-      return;
-    }
-
-    switchControllerRef.current?.abort();
-    const controller = new AbortController();
-    switchControllerRef.current = controller;
-    setIsSwitchingEpisode(true);
-    setSwitchError(null);
-
-    try {
-      const targetEp = episodeList.find((e) => e.uid === uid);
-      const params = new URLSearchParams({ origin: episode.origin });
-      if (effectiveSlug) params.set("slug", effectiveSlug);
-      if (targetEp?.number) params.set("ep", targetEp.number);
-      const response = await fetch(
-        `/api/watch/${encodeURIComponent(uid)}?${params.toString()}`,
-        { cache: "no-store", signal: controller.signal }
-      );
-      if (!response.ok) {
-        throw new Error("This episode could not be loaded.");
-      }
-
-      const nextData = (await response.json()) as EpisodeStreamPayload;
-      if (!nextData?.episode?.streamUrl) {
-        throw new Error("This episode has no playable stream.");
-      }
-      if (controller.signal.aborted) return;
-
-      setCachedStream(nextData.episode.origin, nextData.episode.uid, nextData);
-      setCurrentData(nextData);
-      const nextHref = `/watch/${encodeURIComponent(uid)}?origin=${encodeURIComponent(nextData.episode.origin)}&slug=${encodeURIComponent(effectiveSlug)}`;
-      window.history.replaceState(null, "", nextHref);
-    } catch (error) {
-      if ((error as { name?: string })?.name !== "AbortError") {
-        setSwitchError("Could not load that episode. Your current stream is still available.");
-      }
-    } finally {
-      if (switchControllerRef.current === controller) {
-        switchControllerRef.current = null;
-        setIsSwitchingEpisode(false);
-      }
-    }
-  }, [episode.uid, episode.origin, episodeList, effectiveSlug, isSwitchingEpisode]);
-
-  useEffect(() => () => switchControllerRef.current?.abort(), []);
+  const canonicalAnimeKey = getCanonicalAnimeKey({
+    slug: effectiveSlug,
+    anilistId: animeData?.mappings?.anilist,
+    origin: episode.origin,
+  });
 
   useEffect(() => {
-    setCachedStream(episode.origin, episode.uid, currentData);
-    const entry: HistoryItem = {
-      slug: effectiveSlug,
-      origin: episode.origin,
-      uid: episode.uid,
-      episodeNumber: episode.number,
-      animeTitle: animeData?.title || "Anime",
-      poster: animeData?.posterImage?.large || episode.image,
-      updatedAt: Date.now(),
-    };
-    recordWatchHistory(entry).catch(() => {});
+    const syncTimer = window.setTimeout(() => {
+      openWatchSession(data, slug);
+      setSessionBound(true);
+    }, 0);
 
     let seasonTimer: number | undefined;
-
     try {
       if (effectiveSlug.startsWith("id-")) {
         const rawSeasons = sessionStorage.getItem(`mw_seasons_${effectiveSlug}`);
@@ -147,42 +85,91 @@ export default function WatchClient({ data, slug }: WatchClientProps) {
     }
 
     return () => {
+      window.clearTimeout(syncTimer);
       if (seasonTimer !== undefined) window.clearTimeout(seasonTimer);
     };
-  }, [episode, animeData, effectiveSlug]);
+  }, [data, slug, effectiveSlug, openWatchSession]);
 
-  // Warm and store the next episode payload without navigating away.
-  useEffect(() => {
-    if (!nextEp) return;
-    const timer = setTimeout(() => {
-      void prefetchEpisodeStream(nextEp.uid, episode.origin, {
-        slug: effectiveSlug,
-        epNumber: nextEp.number,
-      });
-    }, 2000);
-    return () => clearTimeout(timer);
-  }, [nextEp, episode.origin, effectiveSlug]);
+  const rawIdx = episodeList.findIndex((e) => e.uid === episode.uid);
+  const currentIdx =
+    rawIdx >= 0
+      ? rawIdx
+      : episodeList.findIndex(
+          (e) => String(e.number).trim() === String(episode.number).trim()
+        );
+  const prevEp = currentIdx > 0 ? episodeList[currentIdx - 1] : null;
+  const nextEp =
+    currentIdx >= 0 && currentIdx < episodeList.length - 1
+      ? episodeList[currentIdx + 1]
+      : null;
 
-  const handleEnded = () => {
-    if (autoNext && nextEp) {
-      void switchEpisode(nextEp.uid);
-    }
-  };
+  const filteredEpisodes = useMemo(() => {
+    const q = epSearch.trim().toLowerCase();
+    if (!q) return episodeList;
+    return episodeList.filter(
+      (ep) =>
+        ep.number.toLowerCase().includes(q) ||
+        (ep.title && ep.title.toLowerCase().includes(q))
+    );
+  }, [episodeList, epSearch]);
 
   return (
     <div className="mw-page-enter w-full px-3.5 py-4 sm:px-6 sm:py-6 lg:px-10 xl:px-14">
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         <div className="space-y-4 lg:col-span-8 xl:col-span-9 min-w-0">
-          <HlsPlayer
-            key={episode.uid}
-            streamUrl={episode.streamUrl}
-            backupStreamUrl={episode.backupStreamUrl}
-            subtitles={episode.subtitles}
-            poster={episode.image}
-            skipData={episode.skipData}
-            onEnded={handleEnded}
-            isSwitching={isSwitchingEpisode}
+          {/* Persistent overlay aligns directly over this 16:9 slot */}
+          <div
+            id="mw-watch-player-slot"
+            className="mw-watch-slot relative aspect-video w-full rounded-2xl bg-black/80"
           />
+
+          <div className="apple-glass flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-2.5 text-xs text-[#f8fafc]">
+            <div className="flex items-center gap-2">
+              <SlidersHorizontal className="h-3.5 w-3.5 text-[#7dd3fc]" />
+              <span className="text-white/60">Quality:</span>
+              <select
+                value={currentLevel}
+                onChange={(e) => setQualityLevel(Number(e.target.value))}
+                className="apple-glass-input rounded-full px-3 py-1 text-xs text-[#f8fafc]"
+              >
+                <option value={-1} className="bg-[#0b0f18] text-[#f8fafc]">
+                  Auto
+                </option>
+                {levels.map((lvl) => (
+                  <option
+                    key={lvl.index}
+                    value={lvl.index}
+                    className="bg-[#0b0f18] text-[#f8fafc]"
+                  >
+                    {lvl.height ? `${lvl.height}p` : `Level ${lvl.index + 1}`}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <Subtitles className="h-3.5 w-3.5 text-[#7dd3fc]" />
+              <span className="text-white/60">Subtitles:</span>
+              <select
+                value={activeSub}
+                onChange={(e) => setActiveSub(e.target.value)}
+                className="apple-glass-input rounded-full px-3 py-1 text-xs text-[#f8fafc]"
+              >
+                <option value="Off" className="bg-[#0b0f18] text-[#f8fafc]">
+                  Off
+                </option>
+                {(episode.subtitles || []).map((sub, idx) => (
+                  <option
+                    key={`${sub.label}-${idx}`}
+                    value={sub.label}
+                    className="bg-[#0b0f18] text-[#f8fafc]"
+                  >
+                    {sub.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
 
           {switchError && (
             <p role="alert" className="text-xs text-rose-300">
@@ -212,6 +199,15 @@ export default function WatchClient({ data, slug }: WatchClientProps) {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={minimizePlayer}
+                className="mw-interactive apple-glass-pill inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs font-semibold text-white/80 transition hover:text-white"
+              >
+                <Minimize2 className="h-3.5 w-3.5 text-[#7dd3fc]" />
+                <span>Miniplayer</span>
+              </button>
+
               <button
                 type="button"
                 onClick={() => setAutoNext((v) => !v)}
@@ -255,6 +251,12 @@ export default function WatchClient({ data, slug }: WatchClientProps) {
             episodeList={episodeList}
             animeTitle={animeData?.title || "Anime"}
             slug={effectiveSlug}
+          />
+
+          <AnimeComments
+            animeKey={canonicalAnimeKey}
+            animeTitle={animeData?.title || "Anime"}
+            episodeNumber={episode.number}
           />
         </div>
 

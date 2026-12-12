@@ -1,16 +1,33 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 import Hls from "hls.js";
 import {
+  ChevronDown,
   FastForward,
-  Subtitles,
-  SlidersHorizontal,
   Loader2,
   RotateCcw,
 } from "lucide-react";
 import type { SubtitleTrack, SkipSegment } from "@/lib/anime-api";
 import { buildProxyUrl, isProxiedUrl } from "@/lib/proxy-url";
+
+export interface HlsQualityLevel {
+  index: number;
+  height: number;
+}
+
+export interface HlsPlayerController {
+  togglePlay: () => void;
+  setQualityLevel: (levelIdx: number) => void;
+  refreshStream: () => void;
+}
 
 interface HlsPlayerProps {
   streamUrl: string;
@@ -25,6 +42,21 @@ interface HlsPlayerProps {
   };
   onEnded?: () => void;
   isSwitching?: boolean;
+  mini?: boolean;
+  title?: string;
+  animeTitle?: string;
+  activeSub?: string;
+  currentLevel?: number;
+  onMinimize?: () => void;
+  onExpand?: () => void;
+  onLevelsChange?: (levels: HlsQualityLevel[], currentLevel: number) => void;
+  onPlaybackChange?: (state: {
+    playing: boolean;
+    currentTime: number;
+    duration: number;
+  }) => void;
+  onPointerStartMinimizeDrag?: (clientX: number, clientY: number) => void;
+  controllerRef?: RefObject<HlsPlayerController | null>;
 }
 
 export default function HlsPlayer({
@@ -35,13 +67,21 @@ export default function HlsPlayer({
   skipData,
   onEnded,
   isSwitching = false,
+  mini = false,
+  title,
+  animeTitle,
+  activeSub = "English",
+  currentLevel = -1,
+  onMinimize,
+  onExpand,
+  onLevelsChange,
+  onPlaybackChange,
+  onPointerStartMinimizeDrag,
+  controllerRef,
 }: HlsPlayerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const hlsRef = useRef<Hls | null>(null);
   const recoveryAttemptsRef = useRef(0);
-  const [levels, setLevels] = useState<{ index: number; height: number }[]>([]);
-  const [currentLevel, setCurrentLevel] = useState<number>(-1);
-  const [activeSub, setActiveSub] = useState<string>("English");
   const [buffering, setBuffering] = useState<boolean>(true);
   const [useProxyFallback, setUseProxyFallback] = useState<boolean>(false);
   const [useBackupStream, setUseBackupStream] = useState<boolean>(false);
@@ -51,6 +91,18 @@ export default function HlsPlayer({
     targetTime: number;
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const onEndedRef = useRef(onEnded);
+  const onLevelsChangeRef = useRef(onLevelsChange);
+  const onPlaybackChangeRef = useRef(onPlaybackChange);
+  const currentLevelRef = useRef(currentLevel);
+
+  useEffect(() => {
+    onEndedRef.current = onEnded;
+    onLevelsChangeRef.current = onLevelsChange;
+    onPlaybackChangeRef.current = onPlaybackChange;
+    currentLevelRef.current = currentLevel;
+  });
 
   const activeSource =
     useBackupStream && backupStreamUrl ? backupStreamUrl : streamUrl;
@@ -65,15 +117,45 @@ export default function HlsPlayer({
       : buildProxyUrl(activeSource)
     : "";
 
+  const handleRefreshStream = useCallback(() => {
+    setError(null);
+    setBuffering(true);
+    setSkipPrompt(null);
+    setReloadKey((key) => key + 1);
+  }, []);
+
+  useImperativeHandle(
+    controllerRef,
+    () => ({
+      togglePlay: () => {
+        const video = videoRef.current;
+        if (!video) return;
+        if (video.paused) {
+          void video.play().catch(() => {});
+        } else {
+          video.pause();
+        }
+      },
+      setQualityLevel: (levelIdx: number) => {
+        if (hlsRef.current) {
+          hlsRef.current.currentLevel = levelIdx;
+        }
+      },
+      refreshStream: handleRefreshStream,
+    }),
+    [handleRefreshStream]
+  );
+
   useEffect(() => {
     const video = videoRef.current;
     if (!video || !playbackUrl) return;
 
     recoveryAttemptsRef.current = 0;
-    setError(null);
-    setBuffering(true);
-    setLevels([]);
-    setCurrentLevel(-1);
+    const resetTimer = window.setTimeout(() => {
+      setError(null);
+      setBuffering(true);
+      onLevelsChangeRef.current?.([], -1);
+    }, 0);
 
     if (hlsRef.current) {
       hlsRef.current.destroy();
@@ -100,7 +182,11 @@ export default function HlsPlayer({
           index: idx,
           height: lvl.height || 0,
         }));
-        setLevels(parsedLevels);
+        const desired = currentLevelRef.current;
+        onLevelsChangeRef.current?.(parsedLevels, desired);
+        if (desired >= 0 && desired < parsedLevels.length) {
+          hls.currentLevel = desired;
+        }
         video.play().catch(() => {});
       });
 
@@ -126,18 +212,35 @@ export default function HlsPlayer({
       });
 
       return () => {
+        window.clearTimeout(resetTimer);
         hls.destroy();
         hlsRef.current = null;
       };
-    } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
+    }
+
+    if (video.canPlayType("application/vnd.apple.mpegurl")) {
       video.src = playbackUrl;
       video.load();
       video.play().catch(() => {});
-    } else {
+      return () => window.clearTimeout(resetTimer);
+    }
+
+    const errTimer = window.setTimeout(() => {
       setBuffering(false);
       setError("HLS playback is not supported in this browser.");
-    }
-  }, [playbackUrl, isDirectCors, useProxyFallback, backupStreamUrl, useBackupStream, reloadKey]);
+    }, 0);
+    return () => {
+      window.clearTimeout(resetTimer);
+      window.clearTimeout(errTimer);
+    };
+  }, [
+    playbackUrl,
+    isDirectCors,
+    useProxyFallback,
+    backupStreamUrl,
+    useBackupStream,
+    reloadKey,
+  ]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -158,6 +261,28 @@ export default function HlsPlayer({
     return () => clearTimeout(timer);
   }, [activeSub, subtitles, playbackUrl]);
 
+  // OS MediaSession metadata & play/pause integration
+  useEffect(() => {
+    if (typeof navigator === "undefined" || !("mediaSession" in navigator)) {
+      return;
+    }
+    try {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: title || "Episode",
+        artist: animeTitle || "MiraiWatch",
+        artwork: poster ? [{ src: poster }] : [],
+      });
+      navigator.mediaSession.setActionHandler("play", () => {
+        void videoRef.current?.play().catch(() => {});
+      });
+      navigator.mediaSession.setActionHandler("pause", () => {
+        videoRef.current?.pause();
+      });
+    } catch {
+      // ignore unsupported MediaSession environments
+    }
+  }, [title, animeTitle, poster]);
+
   const handleSkip = useCallback(() => {
     if (videoRef.current && skipPrompt) {
       videoRef.current.currentTime = skipPrompt.targetTime;
@@ -166,11 +291,13 @@ export default function HlsPlayer({
   }, [skipPrompt]);
 
   useEffect(() => {
-    if (!skipPrompt) return;
+    if (!skipPrompt || mini) return;
     const onKey = (e: KeyboardEvent) => {
+      const tag = document.activeElement?.tagName;
       if (
         e.key.toLowerCase() === "s" &&
-        document.activeElement?.tagName !== "INPUT"
+        tag !== "INPUT" &&
+        tag !== "TEXTAREA"
       ) {
         e.preventDefault();
         handleSkip();
@@ -178,11 +305,22 @@ export default function HlsPlayer({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [skipPrompt, handleSkip]);
+  }, [skipPrompt, handleSkip, mini]);
+
+  const reportPlayback = useCallback(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    onPlaybackChangeRef.current?.({
+      playing: !video.paused && !video.ended,
+      currentTime: Number.isFinite(video.currentTime) ? video.currentTime : 0,
+      duration: Number.isFinite(video.duration) ? video.duration : 0,
+    });
+  }, []);
 
   const handleTimeUpdate = () => {
+    reportPlayback();
     const video = videoRef.current;
-    if (!video || !skipData) return;
+    if (!video || !skipData || mini) return;
     const t = video.currentTime;
 
     const intro = skipData.op || skipData.intro;
@@ -211,143 +349,143 @@ export default function HlsPlayer({
     setSkipPrompt(null);
   };
 
-  const handleQualityChange = (levelIdx: number) => {
-    setCurrentLevel(levelIdx);
-    if (hlsRef.current) {
-      hlsRef.current.currentLevel = levelIdx;
-    }
-  };
-
-  const handleRefreshStream = () => {
-    setError(null);
-    setBuffering(true);
-    setSkipPrompt(null);
-    setReloadKey((key) => key + 1);
-  };
-
   return (
-    <div className="space-y-3">
-        <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-white/[0.14] bg-black shadow-2xl">
-        <video
-          ref={videoRef}
-          controls
-          playsInline
-          crossOrigin="anonymous"
-          poster={poster}
-          onTimeUpdate={handleTimeUpdate}
-          onWaiting={() => setBuffering(true)}
-          onPlaying={() => setBuffering(false)}
-          onCanPlay={() => setBuffering(false)}
-          onEnded={onEnded}
-          className="h-full w-full"
+    <div
+      className={`relative overflow-hidden bg-black ${
+        mini
+          ? "h-full w-[136px] sm:w-[152px] shrink-0 cursor-pointer select-none"
+          : "h-full w-full rounded-2xl border border-white/[0.14] shadow-2xl"
+      }`}
+      onClick={mini && onExpand ? onExpand : undefined}
+    >
+      <video
+        ref={videoRef}
+        controls={!mini}
+        playsInline
+        crossOrigin="anonymous"
+        poster={poster}
+        onTimeUpdate={handleTimeUpdate}
+        onPlay={reportPlayback}
+        onPause={reportPlayback}
+        onLoadedMetadata={reportPlayback}
+        onWaiting={() => setBuffering(true)}
+        onPlaying={() => {
+          setBuffering(false);
+          reportPlayback();
+        }}
+        onCanPlay={() => setBuffering(false)}
+        onEnded={() => {
+          reportPlayback();
+          onEndedRef.current?.();
+        }}
+        className={`h-full w-full ${
+          mini ? "pointer-events-none object-cover" : "object-contain"
+        }`}
+      >
+        {subtitles.map((sub, i) => (
+          <track
+            key={`${sub.label}-${i}`}
+            kind="subtitles"
+            label={sub.label}
+            src={isProxiedUrl(sub.src) ? sub.src : buildProxyUrl(sub.src)}
+            default={sub.label === "English"}
+          />
+        ))}
+      </video>
+
+      {!mini && onPointerStartMinimizeDrag && (
+        <div
+          onPointerDown={(e) => {
+            if (e.button === 0 && (e.target as HTMLElement).closest("button") === null) {
+              onPointerStartMinimizeDrag(e.clientX, e.clientY);
+            }
+          }}
+          className="absolute inset-x-0 top-0 z-20 flex h-11 cursor-grab touch-none items-start justify-center bg-gradient-to-b from-black/55 to-transparent pt-2 active:cursor-grabbing pointer-events-auto"
         >
-          {subtitles.map((sub, i) => (
-            <track
-              key={`${sub.label}-${i}`}
-              kind="subtitles"
-              label={sub.label}
-              src={
-                isProxiedUrl(sub.src) ? sub.src : buildProxyUrl(sub.src)
-              }
-              default={sub.label === "English"}
-            />
-          ))}
-        </video>
+          <span
+            aria-hidden="true"
+            className="h-1 w-9 rounded-full bg-white/45 transition hover:bg-white/75"
+          />
+        </div>
+      )}
 
-        {isSwitching && (
-          <div className="mw-player-feedback pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-black/60">
-            <div className="apple-glass-pill flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold text-[#f8fafc]">
-              <Loader2 className="h-4 w-4 animate-spin text-[#7dd3fc]" />
-              <span>Loading episode...</span>
-            </div>
-          </div>
-        )}
-
+      {!mini && onMinimize && (
         <button
           type="button"
-          onClick={handleRefreshStream}
+          onClick={(e) => {
+            e.stopPropagation();
+            onMinimize();
+          }}
+          aria-label="Minimize to miniplayer"
+          title="Minimize player"
+          className="mw-interactive apple-glass-pill absolute left-3 top-3 z-30 inline-flex items-center gap-1 rounded-full px-2.5 py-2 text-xs font-semibold text-white shadow-lg transition hover:bg-white/20"
+        >
+          <ChevronDown className="h-4 w-4" />
+          <span className="hidden sm:inline">Mini</span>
+        </button>
+      )}
+
+      {!mini && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            handleRefreshStream();
+          }}
           aria-label="Refresh stream"
           title="Refresh stream"
-          className="mw-interactive apple-glass-pill absolute right-3 top-3 z-20 inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold text-white shadow-lg transition hover:bg-white/20"
+          className="mw-interactive apple-glass-pill absolute right-3 top-3 z-30 inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold text-white shadow-lg transition hover:bg-white/20"
         >
           <RotateCcw className="h-3.5 w-3.5" />
           <span>Refresh stream</span>
         </button>
+      )}
 
-        {buffering && !error && (
-          <div className="mw-player-feedback pointer-events-none absolute inset-0 flex items-center justify-center bg-black/40 backdrop-blur-[2px]">
-            <div className="apple-glass-pill flex items-center gap-2.5 rounded-full px-4 py-2 text-xs font-semibold text-[#f8fafc] shadow-xl">
-              <Loader2 className="h-4 w-4 animate-spin text-[#7dd3fc]" />
-              <span>Loading stream...</span>
-            </div>
+      {isSwitching && (
+        <div className="mw-player-feedback pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-black/60">
+          <div className="apple-glass-pill flex items-center gap-2 rounded-full px-3 py-1.5 text-[11px] font-semibold text-[#f8fafc]">
+            <Loader2 className="h-3.5 w-3.5 animate-spin text-[#7dd3fc]" />
+            {!mini && <span>Loading episode...</span>}
           </div>
-        )}
+        </div>
+      )}
 
-        {skipPrompt && (
+      {buffering && !error && !isSwitching && (
+        <div className="mw-player-feedback pointer-events-none absolute inset-0 flex items-center justify-center bg-black/40 backdrop-blur-[2px]">
+          <div className="apple-glass-pill flex items-center gap-2 rounded-full px-3 py-1.5 text-[11px] font-semibold text-[#f8fafc] shadow-xl">
+            <Loader2 className="h-3.5 w-3.5 animate-spin text-[#7dd3fc]" />
+            {!mini && <span>Loading stream...</span>}
+          </div>
+        </div>
+      )}
+
+      {!mini && skipPrompt && (
+        <button
+          type="button"
+          onClick={handleSkip}
+          className="mw-interactive mw-pop-in apple-glass-cta absolute bottom-16 right-4 z-30 flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold shadow-lg transition hover:opacity-95"
+        >
+          <FastForward className="h-3.5 w-3.5" />
+          {skipPrompt.label}
+        </button>
+      )}
+
+      {error && (
+        <div className="mw-player-feedback absolute inset-0 z-30 flex flex-col items-center justify-center gap-2 bg-black/85 p-3 text-center text-xs text-[#f8fafc]">
+          {!mini && <p className="text-[#94a3b8]">{error}</p>}
           <button
             type="button"
-            onClick={handleSkip}
-            className="mw-interactive mw-pop-in apple-glass-cta absolute bottom-16 right-4 flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold shadow-lg transition hover:opacity-95"
+            onClick={(e) => {
+              e.stopPropagation();
+              handleRefreshStream();
+            }}
+            className="mw-interactive inline-flex items-center gap-1.5 rounded-full bg-[#38bdf8] px-3 py-1.5 text-[11px] font-bold text-[#050811] transition hover:opacity-90"
           >
-            <FastForward className="h-3.5 w-3.5" />
-            {skipPrompt.label}
+            <RotateCcw className="h-3.5 w-3.5" />
+            <span>Retry</span>
           </button>
-        )}
-
-        {error && (
-          <div className="mw-player-feedback absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/85 p-6 text-center text-sm text-[#f8fafc]">
-            <p className="text-[#94a3b8]">{error}</p>
-            <button
-              type="button"
-              onClick={() => {
-                setError(null);
-                setBuffering(true);
-                setReloadKey((k) => k + 1);
-              }}
-              className="mw-interactive inline-flex items-center gap-1.5 rounded-full bg-[#38bdf8] px-4 py-2 text-xs font-bold text-[#050811] transition hover:opacity-90"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              Retry Stream
-            </button>
-          </div>
-        )}
-      </div>
-
-      <div className="apple-glass flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-2.5 text-xs text-[#f8fafc]">
-        <div className="flex items-center gap-2">
-          <SlidersHorizontal className="h-3.5 w-3.5 text-[#7dd3fc]" />
-          <span className="text-white/60">Quality:</span>
-          <select
-            value={currentLevel}
-            onChange={(e) => handleQualityChange(Number(e.target.value))}
-            className="apple-glass-input rounded-full px-3 py-1 text-xs text-[#f8fafc]"
-          >
-            <option value={-1} className="bg-[#0b0f18] text-[#f8fafc]">Auto</option>
-            {levels.map((lvl) => (
-              <option key={lvl.index} value={lvl.index} className="bg-[#0b0f18] text-[#f8fafc]">
-                {lvl.height ? `${lvl.height}p` : `Level ${lvl.index + 1}`}
-              </option>
-            ))}
-          </select>
         </div>
-
-        <div className="flex items-center gap-2">
-          <Subtitles className="h-3.5 w-3.5 text-[#7dd3fc]" />
-          <span className="text-white/60">Subtitles:</span>
-          <select
-            value={activeSub}
-            onChange={(e) => setActiveSub(e.target.value)}
-            className="apple-glass-input rounded-full px-3 py-1 text-xs text-[#f8fafc]"
-          >
-            <option value="Off" className="bg-[#0b0f18] text-[#f8fafc]">Off</option>
-            {subtitles.map((sub, idx) => (
-              <option key={`${sub.label}-${idx}`} value={sub.label} className="bg-[#0b0f18] text-[#f8fafc]">
-                {sub.label}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
+      )}
     </div>
   );
 }

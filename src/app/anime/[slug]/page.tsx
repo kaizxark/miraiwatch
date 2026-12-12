@@ -13,6 +13,8 @@ import SeasonSelector from "@/components/SeasonSelector";
 import ExpandableDescription from "@/components/ExpandableDescription";
 import WatchlistButton from "@/components/WatchlistButton";
 import AnimeDetailHydrator from "@/components/AnimeDetailHydrator";
+import AnimeComments from "@/components/AnimeComments";
+import { getCanonicalAnimeKey } from "@/lib/anime-key";
 
 export const revalidate = 1800;
 
@@ -149,6 +151,11 @@ export default async function AnimeDetailPage({
           expectedEpisodes={media.episodes}
           format={media.format}
         />
+
+        <AnimeComments
+          animeKey={decoded}
+          animeTitle={title}
+        />
       </div>
     );
   }
@@ -265,6 +272,14 @@ export default async function AnimeDetailPage({
         episodes={episodes}
         animeId={anime._id}
         animeSlug={anime.link}
+      />
+
+      <AnimeComments
+        animeKey={getCanonicalAnimeKey({
+          slug: anime.link || decoded,
+          anilistId: anime.mappings?.anilist,
+        })}
+        animeTitle={englishTitle}
       />
     </div>
   );

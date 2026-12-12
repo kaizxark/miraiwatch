@@ -190,6 +190,375 @@ async function handleKvCache(request, reqUrl, env, ctx, secret) {
   return new Response("Method Not Allowed", { status: 405 });
 }
 
+function withTimeout(promise, ms = 5000) {
+  let timer;
+  return Promise.race([
+    promise.finally(() => clearTimeout(timer)),
+    new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error("D1 call timed out")), ms);
+    }),
+  ]);
+}
+
+function sanitizeAvatarUrl(raw) {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 500) return null;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === "https:" ? parsed.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+async function handleComments(request, reqUrl, env, secret) {
+  if (!env.DB) {
+    return Response.json({ error: "Comments DB not configured" }, { status: 503 });
+  }
+  const auth = request.headers.get("authorization") || "";
+  const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
+  if (!(await constantTimeEqual(token, secret))) {
+    return Response.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  try {
+    if (request.method === "GET") {
+      const animeKey = (reqUrl.searchParams.get("animeKey") || "").trim().slice(0, 128);
+      if (!animeKey) {
+        return Response.json({ error: "Missing animeKey" }, { status: 400 });
+      }
+      const episode = (reqUrl.searchParams.get("episode") || "").trim().slice(0, 32);
+      const scope = reqUrl.searchParams.get("scope") === "all" ? "all" : "episode";
+      const sort = reqUrl.searchParams.get("sort") === "top" ? "top" : "newest";
+      const limit = Math.max(1, Math.min(50, Number(reqUrl.searchParams.get("limit")) || 25));
+      const offset = Math.max(0, Math.min(2000, Number(reqUrl.searchParams.get("offset")) || 0));
+      const viewerId = (reqUrl.searchParams.get("viewerId") || "").trim().slice(0, 128);
+
+      const useEpisodeFilter = scope === "episode" && episode.length > 0;
+      const orderClause =
+        sort === "top"
+          ? "ORDER BY likes_count DESC, created_at DESC"
+          : "ORDER BY created_at DESC";
+
+      const listSql = useEpisodeFilter
+        ? `SELECT id, anime_key, anime_title, episode_number, parent_id, user_id, author_name, author_avatar, body, likes_count, replies_count, created_at
+           FROM comments
+           WHERE anime_key = ? AND episode_number = ? AND parent_id IS NULL
+           ${orderClause} LIMIT ? OFFSET ?`
+        : `SELECT id, anime_key, anime_title, episode_number, parent_id, user_id, author_name, author_avatar, body, likes_count, replies_count, created_at
+           FROM comments
+           WHERE anime_key = ? AND parent_id IS NULL
+           ${orderClause} LIMIT ? OFFSET ?`;
+
+      const listStmt = useEpisodeFilter
+        ? env.DB.prepare(listSql).bind(animeKey, episode, limit, offset)
+        : env.DB.prepare(listSql).bind(animeKey, limit, offset);
+
+      const batchStmts = [
+        listStmt,
+        env.DB.prepare(
+          "SELECT COUNT(*) AS cnt FROM comments WHERE anime_key = ? AND parent_id IS NULL"
+        ).bind(animeKey),
+      ];
+      if (episode.length > 0) {
+        batchStmts.push(
+          env.DB.prepare(
+            "SELECT COUNT(*) AS cnt FROM comments WHERE anime_key = ? AND episode_number = ? AND parent_id IS NULL"
+          ).bind(animeKey, episode)
+        );
+      }
+
+      const batchResults = await withTimeout(env.DB.batch(batchStmts));
+      const rows = batchResults[0]?.results || [];
+      const allCount = Number(batchResults[1]?.results?.[0]?.cnt || 0);
+      const episodeCount =
+        episode.length > 0
+          ? Number(batchResults[2]?.results?.[0]?.cnt || 0)
+          : allCount;
+
+      const parentIds = rows.map((r) => String(r.id));
+      let replies = [];
+      if (parentIds.length > 0) {
+        const placeholders = parentIds.map(() => "?").join(",");
+        const replyRes = await withTimeout(
+          env.DB.prepare(
+            `SELECT id, anime_key, anime_title, episode_number, parent_id, user_id, author_name, author_avatar, body, likes_count, replies_count, created_at
+             FROM comments
+             WHERE parent_id IN (${placeholders})
+             ORDER BY created_at ASC LIMIT 250`
+          )
+            .bind(...parentIds)
+            .all()
+        );
+        replies = replyRes.results || [];
+      }
+
+      const likedSet = new Set();
+      if (viewerId && (rows.length > 0 || replies.length > 0)) {
+        const allIds = [
+          ...parentIds,
+          ...replies.map((r) => String(r.id)),
+        ].slice(0, 300);
+        const placeholders = allIds.map(() => "?").join(",");
+        const likeRes = await withTimeout(
+          env.DB.prepare(
+            `SELECT comment_id FROM comment_likes WHERE user_id = ? AND comment_id IN (${placeholders})`
+          )
+            .bind(viewerId, ...allIds)
+            .all()
+        );
+        for (const item of likeRes.results || []) {
+          likedSet.add(String(item.comment_id));
+        }
+      }
+
+      const repliesByParent = new Map();
+      for (const r of replies) {
+        const pid = String(r.parent_id || "");
+        const arr = repliesByParent.get(pid) || [];
+        arr.push({
+          ...r,
+          viewerLiked: likedSet.has(String(r.id)),
+        });
+        repliesByParent.set(pid, arr);
+      }
+
+      const formatted = rows.map((r) => ({
+        ...r,
+        viewerLiked: likedSet.has(String(r.id)),
+        replies: repliesByParent.get(String(r.id)) || [],
+      }));
+
+      return Response.json({
+        comments: formatted,
+        counts: {
+          episode: episodeCount,
+          all: allCount,
+        },
+        hasMore: rows.length === limit,
+      });
+    }
+
+    if (request.method === "POST") {
+      const payload = await request.json();
+      const action = payload?.action === "toggle_like" ? "toggle_like" : "create";
+
+      if (action === "toggle_like") {
+        const commentId = String(payload?.commentId || "").trim();
+        const userId = String(payload?.userId || "").trim();
+        if (!commentId || !userId) {
+          return Response.json({ error: "Missing commentId or userId" }, { status: 400 });
+        }
+
+        const existingComment = await withTimeout(
+          env.DB.prepare("SELECT id, likes_count FROM comments WHERE id = ?")
+            .bind(commentId)
+            .first()
+        );
+        if (!existingComment) {
+          return Response.json({ error: "Comment not found" }, { status: 404 });
+        }
+
+        const existingLike = await withTimeout(
+          env.DB.prepare(
+            "SELECT comment_id FROM comment_likes WHERE comment_id = ? AND user_id = ?"
+          )
+            .bind(commentId, userId)
+            .first()
+        );
+
+        const now = Date.now();
+        if (existingLike) {
+          await withTimeout(
+            env.DB.batch([
+              env.DB.prepare(
+                "DELETE FROM comment_likes WHERE comment_id = ? AND user_id = ?"
+              ).bind(commentId, userId),
+              env.DB.prepare(
+                "UPDATE comments SET likes_count = MAX(0, likes_count - 1) WHERE id = ?"
+              ).bind(commentId),
+            ])
+          );
+        } else {
+          await withTimeout(
+            env.DB.batch([
+              env.DB.prepare(
+                "INSERT OR IGNORE INTO comment_likes (comment_id, user_id, created_at) VALUES (?, ?, ?)"
+              ).bind(commentId, userId, now),
+              env.DB.prepare(
+                "UPDATE comments SET likes_count = likes_count + 1 WHERE id = ?"
+              ).bind(commentId),
+            ])
+          );
+        }
+
+        const updated = await withTimeout(
+          env.DB.prepare("SELECT likes_count FROM comments WHERE id = ?")
+            .bind(commentId)
+            .first()
+        );
+
+        return Response.json({
+          liked: !existingLike,
+          likesCount: Number(updated?.likes_count ?? existingComment.likes_count ?? 0),
+        });
+      }
+
+      // action === "create"
+      const animeKey = String(payload?.animeKey || "").trim().slice(0, 128);
+      const animeTitle = payload?.animeTitle
+        ? String(payload.animeTitle).trim().slice(0, 160)
+        : null;
+      const episodeNumber = String(payload?.episodeNumber || "").trim().slice(0, 32);
+      const userId = String(payload?.userId || "").trim().slice(0, 128);
+      const authorName = String(payload?.authorName || "Anime Fan").trim().slice(0, 80) || "Anime Fan";
+      const authorAvatar = sanitizeAvatarUrl(payload?.authorAvatar);
+      const rawBody = String(payload?.body || "")
+        .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "")
+        .trim();
+      const parentIdRaw = payload?.parentId ? String(payload.parentId).trim() : null;
+
+      if (!animeKey || !userId || rawBody.length === 0 || rawBody.length > 1000) {
+        return Response.json(
+          { error: "Invalid comment payload (must be 1-1000 characters)" },
+          { status: 400 }
+        );
+      }
+
+      const now = Date.now();
+      const recentCheck = await withTimeout(
+        env.DB.prepare(
+          "SELECT COUNT(*) AS cnt FROM comments WHERE user_id = ? AND created_at > ?"
+        )
+          .bind(userId, now - 60000)
+          .first()
+      );
+      if (Number(recentCheck?.cnt || 0) >= 6) {
+        return Response.json(
+          { error: "Posting too fast. Please wait a moment." },
+          { status: 429 }
+        );
+      }
+
+      let effectiveParentId = null;
+      if (parentIdRaw) {
+        const parentRow = await withTimeout(
+          env.DB.prepare(
+            "SELECT id, anime_key, parent_id FROM comments WHERE id = ?"
+          )
+            .bind(parentIdRaw)
+            .first()
+        );
+        if (!parentRow || String(parentRow.anime_key) !== animeKey) {
+          return Response.json({ error: "Parent comment not found" }, { status: 404 });
+        }
+        effectiveParentId = parentRow.parent_id
+          ? String(parentRow.parent_id)
+          : String(parentRow.id);
+      }
+
+      const id = crypto.randomUUID();
+      const stmts = [
+        env.DB.prepare(
+          `INSERT INTO comments (
+             id, anime_key, anime_title, episode_number, parent_id,
+             user_id, author_name, author_avatar, body, likes_count, replies_count, created_at
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?)`
+        ).bind(
+          id,
+          animeKey,
+          animeTitle,
+          episodeNumber,
+          effectiveParentId,
+          userId,
+          authorName,
+          authorAvatar,
+          rawBody,
+          now
+        ),
+      ];
+      if (effectiveParentId) {
+        stmts.push(
+          env.DB.prepare(
+            "UPDATE comments SET replies_count = replies_count + 1 WHERE id = ?"
+          ).bind(effectiveParentId)
+        );
+      }
+      await withTimeout(env.DB.batch(stmts));
+
+      return Response.json(
+        {
+          comment: {
+            id,
+            anime_key: animeKey,
+            anime_title: animeTitle,
+            episode_number: episodeNumber,
+            parent_id: effectiveParentId,
+            user_id: userId,
+            author_name: authorName,
+            author_avatar: authorAvatar,
+            body: rawBody,
+            likes_count: 0,
+            replies_count: 0,
+            created_at: now,
+            viewerLiked: false,
+            replies: [],
+          },
+        },
+        { status: 201 }
+      );
+    }
+
+    if (request.method === "DELETE") {
+      const id = (reqUrl.searchParams.get("id") || "").trim();
+      const userId = (reqUrl.searchParams.get("userId") || "").trim();
+      if (!id || !userId) {
+        return Response.json({ error: "Missing id or userId" }, { status: 400 });
+      }
+
+      const existing = await withTimeout(
+        env.DB.prepare("SELECT id, user_id, parent_id FROM comments WHERE id = ?")
+          .bind(id)
+          .first()
+      );
+      if (!existing) {
+        return Response.json({ error: "Comment not found" }, { status: 404 });
+      }
+      if (String(existing.user_id) !== userId) {
+        return Response.json({ error: "Forbidden" }, { status: 403 });
+      }
+
+      const stmts = [
+        env.DB.prepare(
+          "DELETE FROM comment_likes WHERE comment_id = ? OR comment_id IN (SELECT id FROM comments WHERE parent_id = ?)"
+        ).bind(id, id),
+        env.DB.prepare("DELETE FROM comments WHERE parent_id = ?").bind(id),
+        env.DB.prepare("DELETE FROM comments WHERE id = ?").bind(id),
+      ];
+      if (existing.parent_id) {
+        stmts.push(
+          env.DB.prepare(
+            "UPDATE comments SET replies_count = MAX(0, replies_count - 1) WHERE id = ?"
+          ).bind(String(existing.parent_id))
+        );
+      }
+      await withTimeout(env.DB.batch(stmts));
+      return Response.json({ ok: true });
+    }
+
+    return new Response("Method Not Allowed", { status: 405 });
+  } catch (err) {
+    console.error(
+      JSON.stringify({
+        event: "comments_db_error",
+        message: String(err),
+      })
+    );
+    return Response.json({ error: "Comments storage error" }, { status: 500 });
+  }
+}
+
 const worker = {
   async fetch(request, env, ctx) {
     const reqUrl = new URL(request.url);
@@ -197,6 +566,10 @@ const worker = {
 
     if (reqUrl.pathname === "/__cache") {
       return handleKvCache(request, reqUrl, env, ctx, secret);
+    }
+
+    if (reqUrl.pathname === "/__comments") {
+      return handleComments(request, reqUrl, env, secret);
     }
 
     if (request.method === "OPTIONS") {
