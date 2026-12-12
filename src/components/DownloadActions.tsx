@@ -405,11 +405,12 @@ export default function DownloadActions({
         : failed.length
           ? "Episode download did not finish."
           : "Episode saved to your device.";
-      setStatus(
-        librarySaveFailed.length
-          ? `${summary} Browser storage was unavailable for episode${librarySaveFailed.length === 1 ? "" : "s"} ${librarySaveFailed.join(", ")}; those files were still sent to your device.`
-          : `${summary} Saved copies are available in Downloads.`
-      );
+      const storageMessage = librarySaveFailed.length
+        ? ` Browser storage was unavailable for episode${librarySaveFailed.length === 1 ? "" : "s"} ${librarySaveFailed.join(", ")}; those files were still sent to your device.`
+        : completed > 0
+          ? " Saved copies are available in Downloads."
+          : "";
+      setStatus(`${summary}${storageMessage}`);
     } catch (downloadError) {
       if ((downloadError as { name?: string })?.name === "AbortError") {
         setStatus("Download canceled.");
