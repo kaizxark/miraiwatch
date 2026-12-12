@@ -130,7 +130,10 @@ async function fetchPlaylist(
     return fetchPlaylist(variant, signal, depth + 1);
   }
 
-  if (!lines.includes("#EXT-X-ENDLIST")) {
+  const isVodPlaylist = lines.some((line) =>
+    /^#EXT-X-PLAYLIST-TYPE:VOD\s*$/i.test(line)
+  );
+  if (!lines.includes("#EXT-X-ENDLIST") && !isVodPlaylist) {
     throw new Error("Only completed episode playlists can be downloaded.");
   }
   if (lines.some((line) => line.startsWith("#EXT-X-BYTERANGE") || line.startsWith("#EXT-X-PART:"))) {
@@ -263,9 +266,49 @@ export default function DownloadActions({
   slug: string;
 }) {
   const controllerRef = useRef<AbortController | null>(null);
+  const resumeAfterSaveRef = useRef<(() => void) | null>(null);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
+  const [readyFile, setReadyFile] = useState<{
+    blob: Blob;
+    filename: string;
+    episodeNumber: string;
+  } | null>(null);
+
+  function waitForDeviceSave(
+    file: { blob: Blob; filename: string; episodeNumber: string },
+    signal: AbortSignal
+  ): Promise<void> {
+    setReadyFile(file);
+    setStatus(`Episode ${file.episodeNumber} is ready. Tap Save to device to continue.`);
+    return new Promise((resolve, reject) => {
+      const onAbort = () => {
+        resumeAfterSaveRef.current = null;
+        setReadyFile(null);
+        reject(new DOMException("Download canceled", "AbortError"));
+      };
+      resumeAfterSaveRef.current = () => {
+        signal.removeEventListener("abort", onAbort);
+        resolve();
+      };
+      signal.addEventListener("abort", onAbort, { once: true });
+    });
+  }
+
+  function saveReadyFile() {
+    if (!readyFile) return;
+    try {
+      saveBlob(readyFile.blob, readyFile.filename);
+      setReadyFile(null);
+      setStatus(`Saving episode ${readyFile.episodeNumber} to your device…`);
+      const resume = resumeAfterSaveRef.current;
+      resumeAfterSaveRef.current = null;
+      resume?.();
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : "Could not start the device download.");
+    }
+  }
 
   async function resolveStream(ep: AnimeEpisode, signal: AbortSignal): Promise<DownloadSource> {
     if (ep.uid === episode.uid) return { streamUrl: episode.streamUrl };
@@ -288,9 +331,10 @@ export default function DownloadActions({
     controllerRef.current = controller;
     setBusy(true);
     setError("");
+    setReadyFile(null);
     setStatus(season ? "Preparing season download…" : "Preparing episode download…");
     const queue = season ? episodeList : [episode];
-    const failed: string[] = [];
+    const failed: { number: string; reason: string }[] = [];
     const librarySaveFailed: string[] = [];
 
     try {
@@ -330,21 +374,37 @@ export default function DownloadActions({
           } catch {
             librarySaveFailed.push(String(item.number || index + 1));
           }
-          saveBlob(result.blob, fileName);
-          if (season && index < queue.length - 1) await wait(900, controller.signal);
+          await waitForDeviceSave(
+            {
+              blob: result.blob,
+              filename: fileName,
+              episodeNumber: String(item.number || index + 1),
+            },
+            controller.signal
+          );
+          if (season && index < queue.length - 1) await wait(300, controller.signal);
         } catch (episodeError) {
           if ((episodeError as { name?: string })?.name === "AbortError") throw episodeError;
-          failed.push(String(item.number || index + 1));
+          failed.push({
+            number: String(item.number || index + 1),
+            reason: episodeError instanceof Error ? episodeError.message : "Unknown download error",
+          });
         }
       }
 
       if (failed.length > 0) {
-        setError(`Finished with ${failed.length} episode${failed.length === 1 ? "" : "s"} unavailable: ${failed.join(", ")}.`);
+        setError(
+          `Could not download episode${failed.length === 1 ? "" : "s"} ${failed
+            .map((item) => `${item.number} (${item.reason})`)
+            .join("; ")}.`
+        );
       }
       const completed = queue.length - failed.length;
       const summary = season
-        ? `Season queue finished: ${completed}/${queue.length} files downloaded.`
-        : "Episode download finished.";
+        ? `Season queue finished: ${completed}/${queue.length} files saved to your device.`
+        : failed.length
+          ? "Episode download did not finish."
+          : "Episode saved to your device.";
       setStatus(
         librarySaveFailed.length
           ? `${summary} Browser storage was unavailable for episode${librarySaveFailed.length === 1 ? "" : "s"} ${librarySaveFailed.join(", ")}; those files were still sent to your device.`
@@ -356,7 +416,9 @@ export default function DownloadActions({
       } else {
         setError(downloadError instanceof Error ? downloadError.message : "Download failed.");
       }
+      setReadyFile(null);
     } finally {
+      resumeAfterSaveRef.current = null;
       if (controllerRef.current === controller) controllerRef.current = null;
       setBusy(false);
     }
@@ -394,6 +456,16 @@ export default function DownloadActions({
           </button>
         )}
       </div>
+      {readyFile && (
+        <button
+          type="button"
+          onClick={saveReadyFile}
+          className="mw-interactive apple-glass-cta inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-bold text-white transition hover:opacity-95"
+        >
+          <Download className="h-3.5 w-3.5" />
+          Save episode {readyFile.episodeNumber} to device
+        </button>
+      )}
       {busy && (
         <p role="status" className="flex items-center gap-2 text-xs text-white/55">
           <Loader2 className="h-3.5 w-3.5 animate-spin text-[#7dd3fc]" />
