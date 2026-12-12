@@ -484,11 +484,27 @@ function PersistentPlayerOverlay({
     currentTime: number;
     duration: number;
   }>({ playing: false, currentTime: 0, duration: 0 });
+  const [nativeAndroidPip, setNativeAndroidPip] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
   const draggingRef = useRef(false);
   const suppressMiniClickRef = useRef(false);
   const animateTimerRef = useRef<number | null>(null);
   const prevVisualModeRef = useRef<string>(visualMode);
+
+  useEffect(() => {
+    const win = window as Window & {
+      __mwSetNativePip?: (active: boolean) => void;
+    };
+    win.__mwSetNativePip = (active: boolean) => {
+      const next = Boolean(active);
+      setNativeAndroidPip(next);
+      document.documentElement.classList.toggle("mw-native-pip", next);
+    };
+    return () => {
+      delete win.__mwSetNativePip;
+      document.documentElement.classList.remove("mw-native-pip");
+    };
+  }, []);
 
   const applyBoxGeometry = useCallback(
     (rect: { left: number; top: number; width: number; height: number }) => {
@@ -510,6 +526,27 @@ function PersistentPlayerOverlay({
 
     const box = boxRef.current;
     if (!box) return;
+
+    if (nativeAndroidPip) {
+      box.style.transition = "none";
+      box.style.transform = "";
+      applyBoxGeometry({
+        left: 0,
+        top: 0,
+        width: window.innerWidth,
+        height: window.innerHeight,
+      });
+      const onPipResize = () => {
+        applyBoxGeometry({
+          left: 0,
+          top: 0,
+          width: window.innerWidth,
+          height: window.innerHeight,
+        });
+      };
+      window.addEventListener("resize", onPipResize);
+      return () => window.removeEventListener("resize", onPipResize);
+    }
 
     if (modeChanged) {
       box.style.transition =
@@ -590,7 +627,7 @@ function PersistentPlayerOverlay({
       window.removeEventListener("resize", syncExpanded);
       window.visualViewport?.removeEventListener("resize", syncExpanded);
     };
-  }, [visualMode, applyBoxGeometry, session.data.episode.uid]);
+  }, [visualMode, nativeAndroidPip, applyBoxGeometry, session.data.episode.uid]);
 
   // Expanded mode swipe-down touch gesture (slides video smoothly down to miniplayer)
   useEffect(() => {
@@ -857,7 +894,7 @@ function PersistentPlayerOverlay({
     playback.duration > 0
       ? Math.min(100, Math.max(0, (playback.currentTime / playback.duration) * 100))
       : 0;
-  const isMini = visualMode === "mini";
+  const isMini = visualMode === "mini" && !nativeAndroidPip;
 
   const handleMiniExpandClick = () => {
     if (suppressMiniClickRef.current) return;
@@ -870,10 +907,12 @@ function PersistentPlayerOverlay({
       role={isMini ? "region" : undefined}
       aria-label={isMini ? "Miniplayer" : undefined}
       style={{ visibility: "hidden" }}
-      className={`fixed z-40 overflow-hidden ${
-        isMini
-          ? "apple-glass-elevated rounded-2xl shadow-[0_22px_55px_rgba(0,0,0,0.72)] ring-1 ring-white/15"
-          : "rounded-2xl"
+      className={`fixed overflow-hidden ${
+        nativeAndroidPip
+          ? "z-[9999] bg-black rounded-none"
+          : isMini
+            ? "z-40 apple-glass-elevated rounded-2xl shadow-[0_22px_55px_rgba(0,0,0,0.72)] ring-1 ring-white/15"
+            : "z-40 rounded-2xl"
       }`}
     >
       <div className="relative flex h-full w-full items-stretch">
@@ -887,6 +926,7 @@ function PersistentPlayerOverlay({
           onEnded={onEnded}
           isSwitching={isSwitchingEpisode}
           mini={isMini}
+          hideChrome={nativeAndroidPip}
           title={`EP ${episode.number}${episode.title ? ` · ${episode.title}` : ""}`}
           animeTitle={animeTitle}
           activeSub={activeSub}

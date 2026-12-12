@@ -590,6 +590,11 @@ html[data-focus-mode="keyboard"] :where(a, button, select):focus-visible {
   }
 }
 
+html.mw-native-pip nav,
+html.mw-native-pip footer {
+  display: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

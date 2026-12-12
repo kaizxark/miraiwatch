@@ -26,6 +26,13 @@ type VendorVideoElement = HTMLVideoElement & {
   webkitSetPresentationMode?: (mode: string) => void;
 };
 
+type MiraiWindow = Window & {
+  MiraiAndroidBridge?: {
+    setPlaybackState?: (playing: boolean, width: number, height: number) => void;
+    enterPictureInPicture?: () => void;
+  };
+};
+
 export interface HlsQualityLevel {
   index: number;
   height: number;
@@ -52,6 +59,7 @@ interface HlsPlayerProps {
   onEnded?: () => void;
   isSwitching?: boolean;
   mini?: boolean;
+  hideChrome?: boolean;
   title?: string;
   animeTitle?: string;
   activeSub?: string;
@@ -80,6 +88,7 @@ export default function HlsPlayer({
   onEnded,
   isSwitching = false,
   mini = false,
+  hideChrome = false,
   title,
   animeTitle,
   activeSub = "English",
@@ -148,6 +157,14 @@ export default function HlsPlayer({
   }, []);
 
   const enterOsPip = useCallback(async () => {
+    const bridge =
+      typeof window !== "undefined"
+        ? (window as MiraiWindow).MiraiAndroidBridge
+        : undefined;
+    if (bridge?.enterPictureInPicture) {
+      bridge.enterPictureInPicture();
+      return;
+    }
     const video = videoRef.current as VendorVideoElement | null;
     if (!video || video.readyState < 1) return;
     try {
@@ -337,10 +354,16 @@ export default function HlsPlayer({
     if (!video) return;
 
     video.autoPictureInPicture = true;
+    video.setAttribute("autopictureinpicture", "");
+    video.setAttribute("webkit-playsinline", "true");
+    const hasAndroidBridge =
+      typeof window !== "undefined" &&
+      Boolean((window as MiraiWindow).MiraiAndroidBridge?.enterPictureInPicture);
     const supported = Boolean(
-      (typeof document !== "undefined" &&
-        document.pictureInPictureEnabled &&
-        typeof video.requestPictureInPicture === "function") ||
+      hasAndroidBridge ||
+        (typeof document !== "undefined" &&
+          document.pictureInPictureEnabled &&
+          typeof video.requestPictureInPicture === "function") ||
         video.webkitSupportsPresentationMode?.("picture-in-picture")
     );
 
@@ -510,11 +533,31 @@ export default function HlsPlayer({
       }
     }
 
+    if (typeof window !== "undefined") {
+      (window as MiraiWindow).MiraiAndroidBridge?.setPlaybackState?.(
+        playing,
+        video.videoWidth || 16,
+        video.videoHeight || 9
+      );
+    }
+
     onPlaybackChangeRef.current?.({
       playing,
       currentTime,
       duration,
     });
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (typeof window !== "undefined") {
+        (window as MiraiWindow).MiraiAndroidBridge?.setPlaybackState?.(
+          false,
+          16,
+          9
+        );
+      }
+    };
   }, []);
 
   const handleTimeUpdate = () => {
@@ -560,7 +603,7 @@ export default function HlsPlayer({
     >
       <video
         ref={videoRef}
-        controls={!mini}
+        controls={!mini && !hideChrome}
         playsInline
         disablePictureInPicture={false}
         crossOrigin="anonymous"
@@ -594,7 +637,7 @@ export default function HlsPlayer({
         ))}
       </video>
 
-      {!mini && onPointerStartMinimizeDrag && (
+      {!mini && !hideChrome && onPointerStartMinimizeDrag && (
         <div
           onPointerDown={(e) => {
             if (e.button === 0 && (e.target as HTMLElement).closest("button") === null) {
@@ -610,7 +653,7 @@ export default function HlsPlayer({
         </div>
       )}
 
-      {!mini && onMinimize && (
+      {!mini && !hideChrome && onMinimize && (
         <button
           type="button"
           onClick={(e) => {
@@ -626,7 +669,7 @@ export default function HlsPlayer({
         </button>
       )}
 
-      {!mini && (
+      {!mini && !hideChrome && (
         <div className="absolute right-3 top-3 z-30 flex items-center gap-1.5">
           {pipSupported && (
             <button
@@ -684,7 +727,7 @@ export default function HlsPlayer({
         </div>
       )}
 
-      {!mini && skipPrompt && (
+      {!mini && !hideChrome && skipPrompt && (
         <button
           type="button"
           onClick={handleSkip}
