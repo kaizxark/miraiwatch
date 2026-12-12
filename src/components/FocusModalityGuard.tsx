@@ -75,9 +75,21 @@ export default function FocusModalityGuard() {
       }
     };
 
+    const handleContextMenu = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        target.closest('input, textarea, [contenteditable="true"]')
+      ) {
+        return;
+      }
+      e.preventDefault();
+    };
+
     window.addEventListener("pointerdown", handlePointerDown, true);
     window.addEventListener("keydown", handleKeyDown, true);
     window.addEventListener("change", handleChange, true);
+    document.addEventListener("contextmenu", handleContextMenu, true);
     document.addEventListener("touchstart", preventMultiTouch, {
       passive: false,
       capture: true,
@@ -95,6 +107,7 @@ export default function FocusModalityGuard() {
       window.removeEventListener("pointerdown", handlePointerDown, true);
       window.removeEventListener("keydown", handleKeyDown, true);
       window.removeEventListener("change", handleChange, true);
+      document.removeEventListener("contextmenu", handleContextMenu, true);
       document.removeEventListener("touchstart", preventMultiTouch, true);
       document.removeEventListener("touchmove", preventMultiTouch, true);
       document.removeEventListener("gesturestart", preventGesture);
